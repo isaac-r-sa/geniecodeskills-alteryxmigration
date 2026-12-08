@@ -255,6 +255,8 @@ Maps **Alteryx Interface tools** (Text Box, Drop Down, Date, Action, Control Par
 
 Create with `manage_parameters`. Reference with `:parameter_name` in operator configs. Works in source, output, sql, filter, combine, limit, group (disabled).
 
+For Alteryx **Analytic Apps** (.yxwz) that end users run with their own inputs, also build a Designer App on top of these parameters (see §25).
+
 ---
 
 ## 11. Updated Anti-Patterns
@@ -270,7 +272,7 @@ Create with `manage_parameters`. Reference with `:parameter_name` in operator co
 | Unique | SQL ROW_NUMBER | `unique` operator |
 | Custom Tool (.yxi) | `python` inline | `inline_udo` (named, declared ports) |
 | Comment | omit | `markdown` (set dimensions) |
-| Interface tools | MANUAL -> App | Pipeline parameters (`:param`); multi-select lists via Filter `IN (:param)` |
+| Interface tools | MANUAL -> App | Pipeline parameters (`:param`); multi-select lists via Filter `IN (:param)`; Analytic App (.yxwz) -> Designer App form on those parameters (§25) |
 | Multi-Row Formula / Running Total / Record ID | `sql` window functions | `multi_row_formula` (§19) |
 | Append Fields | `sql` CROSS JOIN | `join` with `cross_join: true` (§14) |
 | Spatial tools | `python` + Sedona | Geospatial operator (§20), then ST functions in Prepare/`sql` |
@@ -627,6 +629,60 @@ Select **Clean outputs** for `ai_classify`, `ai_extract`, `ai_decide`, `ai_query
 
 A definition cell (markdown, `template: inline_udo`, `config.operator` with `schema: user-defined-operator-v0.3.0`, `type: python-run-function`, `config` JSON schema, `ports`, `run_function: {type: inline, code}`) plus one code cell per use with `template: inline_udo_<uuid>` whose body is that `run(config, inputs, spark)` function; output port `data`. `designer_gen.py` (`inline_udos` in the spec) emits both.
 
+## 25. Analytic Apps (.yxwz) -> Designer Apps (Beta; docs 2026-12-08, not yet tested on a real .yxwz)
+
+Sources: [Designer Apps in Lakeflow Designer](https://docs.databricks.com/aws/en/designer/apps/), [Build the form for a Designer App](https://docs.databricks.com/aws/en/designer/app-form/), [Build and publish a Designer App](https://docs.databricks.com/aws/en/designer/build-publish-app/). No export with a Designer App exists in the workspace yet, so the app's file format / YAML is unknown: build the form in the UI, do not write it by hand.
+
+A Designer App belongs to one visual data prep file (a file can have several apps) and has a **form** (inputs that each send a value to a pipeline parameter), **output blocks** (table, chart, HTML, file downloads) and **Markdown blocks**. Publishing creates a runner job and a Databricks app in an **App Space**. Requires a workspace admin to turn on the **Governed agentic app-building** preview.
+
+### Core difference
+
+Alteryx Interface tools feed Action tools that rewrite the XML of the connected tools at run time. In Designer, every form input sends a value to a **parameter**, and operators read it as `:param` (Filter, SQL, Source path, Output name, Group `disabled`). Each Interface -> Action pair becomes one parameter (§10) plus the operator config that references it.
+
+### Interface tool mapping
+
+| Alteryx Interface tool | Designer App equivalent | Notes |
+| --- | --- | --- |
+| Text Box | Text or Long text control on a text parameter | Optional "Required while shown" |
+| Numeric Up Down | Number control; parameter data type Integer or Decimal | No min / max / step |
+| Date | Date control; parameter data type Date | Timestamp parameters only get a Text control |
+| Drop Down (manual values) | Dropdown-widget parameter; control Dropdown, Radio buttons or Segmented buttons | Choices live on the parameter; the form can hide or relabel them but not add values |
+| Drop Down / List Box filled from data (external source, field names) | **Gap**: choices are static | Hardcode the current distinct values, or use a Combobox widget |
+| List Box (multi-select) | Multiselect-widget parameter; Multi-select dropdown or Checkboxes | Consume with Filter `IN (:param)` (§16) |
+| Check Box | Toggle on a dropdown parameter with exactly two choices | "On sends" picks the value sent |
+| Radio Button group (with dependent inputs) | **Choice** item; each option has its own inputs | Only the selected option's inputs send values. A choice cannot be nested in another choice. To make the flow see the picked option, set the choice's Sends to a dropdown parameter |
+| Condition tool / Group Box visibility | Item setting **Show: Only when** (is, is not, is one of, is empty, is not empty; all conditions must match) | Hidden inputs send nothing, so the run uses the parameter default. Conditions can't read file uploads and must reference an earlier input in the same part of the form |
+| File Browse (input) | **File upload** input | Needs a UC storage volume in App settings; max 5 GB. Run is disabled until a file is chosen |
+| Folder Browse, Map, Tree | Not available | Use a text path or dropdown instead |
+| Action: Update Value / Update Value with Formula | `:param` reference in the operator config | Build derived values (e.g. date offsets) in Prepare or SQL, not in the form |
+| Action: Enable/Disable Container | Group `config_overrides: { disabled: ":param" }` (§5), or a Filter on a mode parameter | |
+| Error Message tool | Partly: "Required while shown" | Validate the rest in the flow with Guardrails `on_failure.mode: stop` (§4) |
+| Label, Link, Interface Designer layout / tabs | Markdown blocks and form **sections** | |
+| Browse / App Results outputs | Output blocks: table (shows up to 1,000 rows), chart (Visualization), HTML, file downloads | Max 20 output + Markdown blocks per app |
+| Output tools writing files | Output operator added to the app as a **file output** | Publishing fails if an output depends on a file-writing Output operator that is not in the app as a file output |
+| Chained apps | Not available | Merge into one app, or create several apps from one file |
+| Interface-driven batch / iterative macros | Not available | Convert the macro logic separately |
+| Publish to Gallery / Server | Publish app into an App Space, then share the URL | The App Space can't be changed after creation |
+| Gallery run-as credentials | Runner job run-as identity (normally the author) | Each app user sees only their own runs, results and downloads |
+
+### Conversion steps
+
+1. Convert the workflow logic with the normal rules; treat Interface and Action tools as parameter definitions, not operators.
+2. Create one parameter per Interface tool in the Parameters pane with the right widget type (Text, Dropdown, Combobox, Multiselect) and data type; use the Alteryx default as the parameter default. The form's "Create a parameter" shortcut only makes text parameters.
+3. Replace each Action tool target with a `:param` reference in the matching operator.
+4. Build the form in the UI: inputs, choices, sections, Only-when conditions from Condition tools, Markdown from Label tools.
+5. App settings: storage volume for uploads; optional App output volume for file outputs (required if an Output writes to a Home volume in a nested schema).
+6. Publish into an App Space; acknowledge the "Publish with the Job's data permissions" dialog. Publishing grants the app's service principal CAN MANAGE on the runner job, CAN READ on the source folder, read on used volumes and write on the storage volume.
+7. Document the mapping (Interface tool -> parameter -> form input) in the conversion .md.
+
+### Constraints
+
+- Parameter names starting with `_lb_` (and a few other reserved names) can't be in the form.
+- Apps with file outputs run one job run at a time; other apps up to five; extra runs queue.
+- Changes to the visual data prep or app reach users only after **republishing** (publish takes a snapshot).
+
+---
+
 ## Complete Operator Summary
 
 | Category | Operators |
@@ -641,3 +697,4 @@ A definition cell (markdown, `template: inline_udo`, `config.operator` with `sch
 | Documentation | Markdown (Note), Group |
 | Custom | Inline UDO (local), Shared UDO (registered) |
 | Configuration | Parameters (pipeline-level) |
+| Apps | Designer Apps (Beta): form + output blocks on top of parameters (§25) |
