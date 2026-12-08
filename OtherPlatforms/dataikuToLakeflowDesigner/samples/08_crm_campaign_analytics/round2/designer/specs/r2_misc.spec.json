@@ -1,0 +1,98 @@
+{
+ "name": "r2_misc",
+ "readme": "# r2_misc (fixed)",
+ "nodes": [
+  {
+   "id": "src_conv",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.conversions_clean"
+    }
+   }
+  },
+  {
+   "id": "grp_orders",
+   "template": "sql",
+   "config": {
+    "query": "SELECT customer_id, COUNT(*) AS n_orders, MIN_BY(order_amount, STRUCT(order_ts, order_id)) AS first_amount, MAX_BY(order_id, STRUCT(order_ts, order_id)) AS last_order_id, ARRAY_JOIN(TRANSFORM(SORT_ARRAY(COLLECT_LIST(STRUCT(order_ts, order_id))), x -> x.order_id), ',') AS order_ids FROM src_conv GROUP BY customer_id"
+   },
+   "inputs": [
+    "src_conv"
+   ]
+  },
+  {
+   "id": "out_orders",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_customer_orders"
+   },
+   "inputs": [
+    "grp_orders"
+   ]
+  },
+  {
+   "id": "src_dedup2",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_customers_dedup"
+    }
+   }
+  },
+  {
+   "id": "dates",
+   "template": "prepare",
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a10",
+      "enabled": true,
+      "target": "trial_end",
+      "expression": "DATE_ADD(signup_date, 30)"
+     },
+     {
+      "type": "formula",
+      "id": "a11",
+      "enabled": true,
+      "target": "signup_month",
+      "expression": "TRUNC(signup_date, 'MM')"
+     }
+    ]
+   },
+   "inputs": [
+    "src_dedup2"
+   ]
+  },
+  {
+   "id": "dates_sel",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "customer_id",
+     "signup_date",
+     "trial_end",
+     "signup_month"
+    ]
+   },
+   "inputs": [
+    "dates"
+   ]
+  },
+  {
+   "id": "out_dates",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_date_funcs"
+   },
+   "inputs": [
+    "dates_sel"
+   ]
+  }
+ ]
+}

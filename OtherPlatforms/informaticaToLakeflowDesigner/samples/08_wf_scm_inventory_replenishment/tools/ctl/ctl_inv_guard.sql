@@ -1,0 +1,1 @@
+SELECT assert_true((SELECT COUNT(*) FROM daphnedemos_catalog.mig_cx_infa_02.inv_snapshot_stage WHERE snapshot_date = DATE'2026-12-07') >= 400 AND NOT EXISTS (SELECT 1 FROM daphnedemos_catalog.mig_cx_infa_02.ops_run_flags WHERE flag = 'force_inv_guard_fail'), 'INV snapshot guard failed for 2026-12-07');

@@ -1,0 +1,52 @@
+{
+  "virtualInputs": [
+    {
+      "index": 0
+    },
+    {
+      "index": 1
+    }
+  ],
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "LEFT_ANTI",
+      "maxMatches": 1,
+      "on": [
+        {
+          "column1": {
+            "name": "store_code",
+            "table": 0
+          },
+          "column2": {
+            "name": "store_code",
+            "table": 1
+          },
+          "type": "EQ"
+        },
+        {
+          "column1": {
+            "name": "day",
+            "table": 0
+          },
+          "column2": {
+            "name": "closed_day",
+            "table": 1
+          },
+          "type": "EQ"
+        }
+      ]
+    }
+  ],
+  "selectedColumns": [
+    {
+      "name": "*",
+      "table": 0
+    }
+  ],
+  "computedColumns": [],
+  "postFilter": {
+    "enabled": false
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "type": "sql_query",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sales_clean",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "store_28d",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  },
+  "partitioning": {
+    "dimensions": [
+      {
+        "name": "day",
+        "type": "time",
+        "timeUnit": "DAY"
+      }
+    ],
+    "files": []
+  },
+  "partitionDependencies": {
+    "mode": "RELATIVE_TO_TARGET",
+    "dimension": "day",
+    "function": "Time range: last 28 days",
+    "rangeFrom": -27,
+    "rangeTo": 0,
+    "unit": "DAY"
+  }
+}

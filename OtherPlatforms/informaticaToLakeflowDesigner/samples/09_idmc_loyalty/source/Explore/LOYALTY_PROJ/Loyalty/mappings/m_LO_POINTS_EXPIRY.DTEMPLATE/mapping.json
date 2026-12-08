@@ -1,0 +1,439 @@
+{
+  "@type": "mapping",
+  "@version": "3.0",
+  "name": "m_LO_POINTS_EXPIRY",
+  "description": "Points expiry: FIFO consumption of lots (variable ports, sorted input), 12-month expiry. Fraud flag: >3 redemptions per member in any 24h window (self join).",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "createdBy": "daphne.koch",
+  "parameters": [
+    {
+      "name": "$$AS_OF",
+      "type": "IN",
+      "datatype": "string",
+      "defaultValue": "2026-12-07"
+    }
+  ],
+  "sources": [
+    {
+      "name": "src_lo_points_ledger",
+      "connection": "UC_LOYALTY",
+      "table": "lo_points_ledger"
+    },
+    {
+      "name": "src_lo_stg_redemption",
+      "connection": "UC_LOYALTY",
+      "table": "lo_stg_redemption"
+    }
+  ],
+  "mapplets": [],
+  "transformations": [
+    {
+      "name": "AGG_DEBIT",
+      "type": "Aggregator",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "points",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "debit_total",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "SUM(IIF(points < 0, -points, 0))"
+        },
+        {
+          "name": "earned_total",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "SUM(IIF(ledger_type = 'EARN', points, 0))"
+        }
+      ],
+      "properties": {
+        "groupBy": [
+          "member_id"
+        ]
+      }
+    },
+    {
+      "name": "JNR_DEBIT",
+      "type": "Joiner",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "debit_total",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "joinType": "Normal",
+        "masterSource": "AGG_DEBIT",
+        "joinCondition": "member_id = member_id_m"
+      }
+    },
+    {
+      "name": "EXP_FIFO",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "ledger_type",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "earn_date",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "ledger_id",
+          "datatype": "bigint",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "points",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "debit_total",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "v_member_chg",
+          "datatype": "integer",
+          "portType": "VARIABLE",
+          "expression": "IIF(member_id != v_prev_member, 1, 0)"
+        },
+        {
+          "name": "v_prev_member",
+          "datatype": "string",
+          "portType": "VARIABLE",
+          "expression": "member_id"
+        },
+        {
+          "name": "v_cum_before",
+          "datatype": "decimal",
+          "portType": "VARIABLE",
+          "expression": "IIF(v_member_chg = 1, 0, v_cum_before + IIF(ledger_type = 'EARN', points, 0))"
+        },
+        {
+          "name": "consumed",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "MIN(MAX(debit_total - v_cum_before, 0), points)"
+        },
+        {
+          "name": "remaining",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "points - consumed"
+        },
+        {
+          "name": "expires_on",
+          "datatype": "date/time",
+          "portType": "OUTPUT",
+          "expression": "ADD_TO_DATE(earn_date, 'MM', 12)"
+        },
+        {
+          "name": "is_expired",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": "IIF(expires_on <= TO_DATE($$AS_OF, 'YYYY-MM-DD'), 1, 0)"
+        }
+      ],
+      "properties": {
+        "note": "variable ports keep state across rows: input must be sorted by member_id, earn_date, ledger_id (SRT_LOTS)"
+      }
+    },
+    {
+      "name": "SRT_LOTS",
+      "type": "Sorter",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "earn_date",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "ledger_id",
+          "datatype": "bigint",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "sortKeys": [
+          {
+            "field": "member_id"
+          },
+          {
+            "field": "earn_date"
+          },
+          {
+            "field": "ledger_id"
+          }
+        ]
+      }
+    },
+    {
+      "name": "AGG_EXPIRY",
+      "type": "Aggregator",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "remaining",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "is_expired",
+          "datatype": "integer",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "earned_flag",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "points_expired",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "SUM(IIF(is_expired = 1, remaining, 0))"
+        },
+        {
+          "name": "points_balance",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "SUM(IIF(is_expired = 0, remaining, 0))"
+        },
+        {
+          "name": "lots_expired",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": "COUNT(IIF(is_expired = 1 AND remaining > 0, 1, NULL))"
+        }
+      ],
+      "properties": {
+        "groupBy": [
+          "member_id"
+        ]
+      }
+    },
+    {
+      "name": "JNR_SELF_24H",
+      "type": "Joiner",
+      "ports": [
+        {
+          "name": "redeem_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "redeem_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "m_redeem_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "joinType": "Normal",
+        "joinCondition": "member_id = m_member_id AND m_redeem_ts BETWEEN ADD_TO_DATE(redeem_ts, 'HH', -24) AND redeem_ts"
+      }
+    },
+    {
+      "name": "AGG_24H",
+      "type": "Aggregator",
+      "ports": [
+        {
+          "name": "redeem_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "redeem_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "redemptions_24h",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": "COUNT(m_redeem_id)"
+        }
+      ],
+      "properties": {
+        "groupBy": [
+          "redeem_id",
+          "member_id",
+          "redeem_ts"
+        ]
+      }
+    },
+    {
+      "name": "EXP_FRAUD",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "redemptions_24h",
+          "datatype": "integer",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "fraud_flag",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(redemptions_24h > 3, 'Y', 'N')"
+        }
+      ],
+      "properties": {}
+    }
+  ],
+  "links": [
+    {
+      "from": "src_lo_points_ledger",
+      "fromPort": "member_id",
+      "to": "AGG_DEBIT",
+      "toPort": "member_id"
+    },
+    {
+      "from": "AGG_DEBIT",
+      "fromPort": "debit_total",
+      "to": "JNR_DEBIT",
+      "toPort": "debit_total"
+    },
+    {
+      "from": "src_lo_points_ledger",
+      "fromPort": "member_id",
+      "to": "SRT_LOTS",
+      "toPort": "member_id"
+    },
+    {
+      "from": "SRT_LOTS",
+      "fromPort": "sorted",
+      "to": "EXP_FIFO",
+      "toPort": "member_id"
+    },
+    {
+      "from": "JNR_DEBIT",
+      "fromPort": "joined",
+      "to": "EXP_FIFO",
+      "toPort": "debit_total"
+    },
+    {
+      "from": "EXP_FIFO",
+      "fromPort": "remaining",
+      "to": "AGG_EXPIRY",
+      "toPort": "remaining"
+    },
+    {
+      "from": "AGG_EXPIRY",
+      "fromPort": "points_expired",
+      "to": "TGT_lo_points_expiry",
+      "toPort": "points_expired"
+    },
+    {
+      "from": "src_lo_stg_redemption",
+      "fromPort": "redeem_id",
+      "to": "JNR_SELF_24H",
+      "toPort": "redeem_id"
+    },
+    {
+      "from": "JNR_SELF_24H",
+      "fromPort": "joined",
+      "to": "AGG_24H",
+      "toPort": "redeem_id"
+    },
+    {
+      "from": "AGG_24H",
+      "fromPort": "redemptions_24h",
+      "to": "EXP_FRAUD",
+      "toPort": "redemptions_24h"
+    },
+    {
+      "from": "EXP_FRAUD",
+      "fromPort": "fraud_flag",
+      "to": "TGT_lo_fraud_flag",
+      "toPort": "fraud_flag"
+    }
+  ],
+  "targets": [
+    {
+      "name": "TGT_lo_points_expiry",
+      "connection": "UC_LOYALTY",
+      "table": "lo_points_expiry",
+      "operation": "Truncate and Insert"
+    },
+    {
+      "name": "TGT_lo_fraud_flag",
+      "connection": "UC_LOYALTY",
+      "table": "lo_fraud_flag",
+      "operation": "Truncate and Insert"
+    }
+  ],
+  "dynamicFieldRules": []
+}

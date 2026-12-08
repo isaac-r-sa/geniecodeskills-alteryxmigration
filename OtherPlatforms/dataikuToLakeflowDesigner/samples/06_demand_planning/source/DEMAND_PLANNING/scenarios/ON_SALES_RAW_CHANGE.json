@@ -1,0 +1,57 @@
+{
+  "name": "Rebuild channel and store KPIs on new POS data",
+  "type": "step_based",
+  "active": true,
+  "triggers": [
+    {
+      "type": "dataset_change",
+      "params": {
+        "dataset": "sales_raw",
+        "minimumDelayMinutes": 30
+      }
+    }
+  ],
+  "params": {
+    "steps": [
+      {
+        "type": "check_dataset",
+        "name": "New POS rows present",
+        "params": {
+          "checks": [
+            {
+              "type": "recordCount",
+              "minValue": 1
+            }
+          ]
+        }
+      },
+      {
+        "type": "build_flowitem",
+        "name": "Rebuild channel stack",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "channel_stack"
+            }
+          ],
+          "jobType": "RECURSIVE_BUILD"
+        }
+      }
+    ]
+  },
+  "reporters": [
+    {
+      "messaging": {
+        "type": "mail-scenario",
+        "configuration": {
+          "recipients": "demand-planning@retail.example",
+          "subject": "POS-triggered rebuild failed"
+        }
+      },
+      "phase": "END",
+      "runConditionEnabled": true,
+      "runCondition": "outcome != 'SUCCESS'"
+    }
+  ]
+}

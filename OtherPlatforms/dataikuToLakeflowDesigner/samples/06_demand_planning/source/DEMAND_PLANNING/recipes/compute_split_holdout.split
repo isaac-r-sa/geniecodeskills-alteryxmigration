@@ -1,0 +1,16 @@
+{
+  "mode": "RANDOM",
+  "seed": "${rng_seed}",
+  "percentages": [
+    {
+      "outputIndex": 0,
+      "share": "${1 - holdout_fraction}"
+    },
+    {
+      "outputIndex": 1,
+      "share": "${holdout_fraction}"
+    }
+  ],
+  "defaultOutputIndex": 0,
+  "dropOutputIndex": -1
+}

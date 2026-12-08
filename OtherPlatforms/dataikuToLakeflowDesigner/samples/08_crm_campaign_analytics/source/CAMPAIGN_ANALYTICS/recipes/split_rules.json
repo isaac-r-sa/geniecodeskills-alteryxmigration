@@ -1,0 +1,58 @@
+{
+  "type": "split",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_clean_r2",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "split_r0",
+          "deps": []
+        },
+        {
+          "ref": "split_r1",
+          "deps": []
+        },
+        {
+          "ref": "split_r2",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "mode": "FILTER",
+    "rules": [
+      {
+        "outputIndex": 0,
+        "condition": "treatment_flag == 'T' && channel == 'SMS'"
+      },
+      {
+        "outputIndex": 1,
+        "condition": "treatment_flag == 'T'"
+      },
+      {
+        "outputIndex": 2,
+        "condition": "channel == 'SMS'"
+      }
+    ],
+    "firstMatchOnly": true,
+    "defaultOutputIndex": null,
+    "dropOutputIndex": 3
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

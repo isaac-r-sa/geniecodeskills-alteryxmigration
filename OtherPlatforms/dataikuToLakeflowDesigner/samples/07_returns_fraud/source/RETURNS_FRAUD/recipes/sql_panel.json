@@ -1,0 +1,38 @@
+{
+  "type": "sql_script",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_scored",
+          "deps": []
+        },
+        {
+          "ref": "stores_prep",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "fraud_daily_panel",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "connection": "fraud_pg",
+    "engine": "POSTGRESQL"
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

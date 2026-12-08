@@ -1,0 +1,456 @@
+{
+ "name": "m_AGG_STORE_KPI",
+ "readme": "## m_AGG_STORE_KPI (reusable session: wklt_FACTS > wklt_MARTS and wf_RETAIL_MONTH_CLOSE)\nNormalizer, Full Outer join, bottom-2 Rank.",
+ "nodes": [
+  {
+   "id": "sq_fact_sales",
+   "template": "source",
+   "desc": "SQ_FACT_SALES (written by m_FACT_SALES)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.fact_sales"
+    }
+   }
+  },
+  {
+   "id": "sq_fact_sales_filter",
+   "template": "filter",
+   "desc": "Source Filter CHANNEL = 'STORE'",
+   "inputs": [
+    "sq_fact_sales"
+   ],
+   "config": {
+    "condition": "CHANNEL = 'STORE'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "CHANNEL = 'STORE'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_qtr",
+   "template": "prepare",
+   "desc": "EXP_QTR: GET_DATE_PART(..,'YYYY'), TO_CHAR(..,'Q')",
+   "inputs": [
+    "sq_fact_sales_filter"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_qtr_0",
+      "enabled": true,
+      "target": "o_YEAR",
+      "expression": "YEAR(ORDER_DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_qtr_1",
+      "enabled": true,
+      "target": "o_QUARTER",
+      "expression": "QUARTER(ORDER_DATE)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "agg_store_q",
+   "template": "aggregate",
+   "desc": "AGG_STORE_Q",
+   "inputs": [
+    "exp_qtr"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "STORE_ID",
+      "type": "expr"
+     },
+     {
+      "expr": "o_YEAR",
+      "type": "expr"
+     },
+     {
+      "expr": "o_QUARTER",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "AMOUNT_EUR",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "ACTUAL"
+     },
+     {
+      "columnExpr": {
+       "expr": "MARGIN_EUR",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "MARGIN"
+     },
+     {
+      "columnExpr": {
+       "expr": "1",
+       "type": "expr"
+      },
+      "fn": "COUNT",
+      "alias": "LINES"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sq_store_targets",
+   "template": "source",
+   "desc": "SQ_STORE_TARGETS",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_store_targets"
+    }
+   }
+  },
+  {
+   "id": "nrm_targets",
+   "template": "sql",
+   "desc": "NRM_TARGETS: Normalizer OCCURS 4 (keeps NULL occurrences), GCID = occurrence number",
+   "config": {
+    "query": "SELECT store_id AS STORE_ID1, fiscal_year AS FISCAL_YEAR, GCID_TGT_Q, TGT_Q FROM sq_store_targets LATERAL VIEW STACK(4, 1, tgt_q1, 2, tgt_q2, 3, tgt_q3, 4, tgt_q4) s AS GCID_TGT_Q, TGT_Q"
+   },
+   "inputs": [
+    "sq_store_targets"
+   ]
+  },
+  {
+   "id": "jnr_tgt_act",
+   "template": "join",
+   "desc": "JNR_TGT_ACT Full Outer",
+   "inputs": [
+    "agg_store_q",
+    "nrm_targets"
+   ],
+   "config": {
+    "join_type": "full",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "STORE_ID",
+        "right": "STORE_ID1"
+       },
+       {
+        "left": "o_YEAR",
+        "right": "FISCAL_YEAR"
+       },
+       {
+        "left": "o_QUARTER",
+        "right": "GCID_TGT_Q"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_kpi",
+   "template": "prepare",
+   "desc": "EXP_KPI: multiply before dividing (decimal division rounds its intermediate result)",
+   "inputs": [
+    "jnr_tgt_act"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_0",
+      "enabled": true,
+      "target": "o_STORE_ID",
+      "expression": "COALESCE(STORE_ID, STORE_ID1)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_1",
+      "enabled": true,
+      "target": "o_YEAR_OUT",
+      "expression": "COALESCE(o_YEAR, FISCAL_YEAR)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_2",
+      "enabled": true,
+      "target": "o_QUARTER_OUT",
+      "expression": "COALESCE(o_QUARTER, GCID_TGT_Q)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_3",
+      "enabled": true,
+      "target": "o_ACTUAL",
+      "expression": "COALESCE(ACTUAL, 0)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_4",
+      "enabled": true,
+      "target": "o_LINES",
+      "expression": "COALESCE(LINES, 0)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_5",
+      "enabled": true,
+      "target": "o_TARGET",
+      "expression": "TGT_Q"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_6",
+      "enabled": true,
+      "target": "o_ATTAIN_RAW",
+      "expression": "CASE WHEN TGT_Q IS NULL OR TGT_Q = 0 THEN NULL ELSE o_ACTUAL * 100 / TGT_Q END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_7",
+      "enabled": true,
+      "target": "o_ATTAIN_PCT",
+      "expression": "ROUND(o_ATTAIN_RAW, 1)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_8",
+      "enabled": true,
+      "target": "o_MARGIN_PCT",
+      "expression": "CASE WHEN o_ACTUAL = 0 THEN 0 ELSE ROUND(MARGIN * 100 / o_ACTUAL, 2) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_9",
+      "enabled": true,
+      "target": "o_KPI_STATUS",
+      "expression": "CASE WHEN o_ATTAIN_RAW IS NULL THEN 'NO TARGET' WHEN o_ATTAIN_RAW >= 100 THEN 'ON TRACK' WHEN o_ATTAIN_RAW >= 80 THEN 'AT RISK' ELSE 'OFF TRACK' END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_10",
+      "enabled": true,
+      "target": "ETL_BATCH_ID",
+      "expression": "'NIGHTLY_20251231'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_stores_src",
+   "template": "source",
+   "desc": "LKP_STORES",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_stores"
+    }
+   }
+  },
+  {
+   "id": "lkp_stores",
+   "template": "join",
+   "desc": "LKP_STORES",
+   "inputs": [
+    "exp_kpi",
+    "lkp_stores_src"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "o_STORE_ID",
+        "right": "store_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "store_id",
+        "checked": false
+       },
+       {
+        "column": "store_name",
+        "alias": "STORE_NAME"
+       },
+       {
+        "column": "region",
+        "alias": "REGION"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_map_kpi",
+   "template": "transform",
+   "desc": "STORE_QUARTER_KPI ports",
+   "inputs": [
+    "lkp_stores"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "o_STORE_ID",
+      "alias": "STORE_ID"
+     },
+     {
+      "column": "STORE_NAME"
+     },
+     {
+      "column": "REGION"
+     },
+     {
+      "column": "o_YEAR_OUT",
+      "alias": "FISCAL_YEAR"
+     },
+     {
+      "column": "o_QUARTER_OUT",
+      "alias": "QUARTER"
+     },
+     {
+      "column": "o_TARGET",
+      "alias": "TARGET_EUR"
+     },
+     {
+      "column": "o_ACTUAL",
+      "alias": "ACTUAL_EUR"
+     },
+     {
+      "column": "o_ATTAIN_PCT",
+      "alias": "ATTAIN_PCT"
+     },
+     {
+      "column": "o_MARGIN_PCT",
+      "alias": "MARGIN_PCT"
+     },
+     {
+      "column": "o_LINES",
+      "alias": "LINES"
+     },
+     {
+      "column": "o_KPI_STATUS",
+      "alias": "KPI_STATUS"
+     },
+     {
+      "column": "ETL_BATCH_ID"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_store_quarter_kpi",
+   "template": "output",
+   "desc": "STORE_QUARTER_KPI",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "store_quarter_kpi",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "tgt_map_kpi"
+   ]
+  },
+  {
+   "id": "fil_has_target",
+   "template": "filter",
+   "desc": "FIL_HAS_TARGET",
+   "inputs": [
+    "lkp_stores"
+   ],
+   "config": {
+    "condition": "o_ATTAIN_RAW IS NOT NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "o_ATTAIN_RAW IS NOT NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "rnk_bottom2",
+   "template": "sql",
+   "desc": "RNK_BOTTOM2: Rank bottom 2 per region and quarter",
+   "config": {
+    "query": "SELECT REGION, o_QUARTER_OUT AS QUARTER, o_STORE_ID AS STORE_ID, o_ATTAIN_PCT AS ATTAIN_PCT, WATCH_RANK FROM (SELECT *, RANK() OVER (PARTITION BY REGION, o_QUARTER_OUT ORDER BY o_ATTAIN_RAW) AS WATCH_RANK, ROW_NUMBER() OVER (PARTITION BY REGION, o_QUARTER_OUT ORDER BY o_ATTAIN_RAW, o_STORE_ID) AS rn FROM fil_has_target) WHERE rn <= 2"
+   },
+   "inputs": [
+    "fil_has_target"
+   ]
+  },
+  {
+   "id": "out_store_watchlist",
+   "template": "output",
+   "desc": "STORE_WATCHLIST",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "store_watchlist",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "rnk_bottom2"
+   ]
+  }
+ ]
+}

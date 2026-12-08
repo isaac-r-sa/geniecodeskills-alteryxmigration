@@ -1,0 +1,32 @@
+{
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "INNER",
+      "maxMatches": 1,
+      "on": [
+        {
+          "column1": {
+            "name": "customer_id",
+            "table": 0
+          },
+          "column2": {
+            "name": "customer_id",
+            "table": 1
+          },
+          "type": "EQ"
+        }
+      ]
+    }
+  ],
+  "virtualInputs": [
+    {
+      "index": 0
+    },
+    {
+      "index": 1,
+      "preFilter": "country_iso = '${country}'"
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+ "name": "crm_core_customers",
+ "readme": "# CRM_CORE customers (fixed: v2)\n\nprepare 3.0.0 (one operator for the whole Prepare recipe) -> filter -> sql Top N.",
+ "nodes": [
+  {
+   "id": "src_customers_raw",
+   "template": "source",
+   "desc": "crm_customers_raw",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/crm_customers_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_customers",
+   "template": "transform",
+   "desc": "drop _rescued_data",
+   "config": {
+    "mode": "select",
+    "ordered": [
+     "row_id",
+     "customer_id",
+     "first_name",
+     "country",
+     "signup_date",
+     "loyalty_tier",
+     "email",
+     "source_system"
+    ],
+    "edits": [
+     {
+      "column": "row_id",
+      "checked": true
+     },
+     {
+      "column": "customer_id",
+      "checked": true
+     },
+     {
+      "column": "first_name",
+      "checked": true
+     },
+     {
+      "column": "country",
+      "checked": true
+     },
+     {
+      "column": "signup_date",
+      "checked": true
+     },
+     {
+      "column": "loyalty_tier",
+      "checked": true
+     },
+     {
+      "column": "email",
+      "checked": true
+     },
+     {
+      "column": "source_system",
+      "checked": true
+     }
+    ]
+   },
+   "inputs": [
+    "src_customers_raw"
+   ]
+  },
+  {
+   "id": "prep_customers",
+   "template": "prepare",
+   "desc": "Prepare recipe: ordered actions, each formula sees earlier targets",
+   "config": {
+    "actions": [
+     {
+      "type": "trim",
+      "id": "a1",
+      "enabled": true,
+      "columns": [
+       "customer_id",
+       "first_name",
+       "country",
+       "loyalty_tier"
+      ],
+      "side": "both"
+     },
+     {
+      "type": "text_case",
+      "id": "a2",
+      "enabled": true,
+      "columns": [
+       "customer_id",
+       "loyalty_tier"
+      ],
+      "case": "upper"
+     },
+     {
+      "type": "formula",
+      "id": "a3",
+      "enabled": true,
+      "target": "first_name",
+      "expression": "COALESCE(first_name, '')"
+     },
+     {
+      "type": "formula",
+      "id": "a4",
+      "enabled": true,
+      "target": "country",
+      "expression": "CASE WHEN country IS NULL OR country = '' THEN 'XX' ELSE country END"
+     },
+     {
+      "type": "formula",
+      "id": "a5",
+      "enabled": true,
+      "target": "country_iso",
+      "expression": "UPPER(CASE LOWER(country) WHEN 'germany' THEN 'DE' WHEN 'deutschland' THEN 'DE' WHEN 'austria' THEN 'AT' WHEN 'österreich' THEN 'AT' ELSE country END)"
+     },
+     {
+      "type": "formula",
+      "id": "a6",
+      "enabled": true,
+      "target": "signup_date",
+      "expression": "COALESCE(CAST(TRY_TO_TIMESTAMP(signup_date, 'yyyy-MM-dd') AS DATE), CAST(TRY_TO_TIMESTAMP(signup_date, 'dd.MM.yyyy') AS DATE))"
+     },
+     {
+      "type": "formula",
+      "id": "a7",
+      "enabled": true,
+      "target": "loyalty_tier",
+      "expression": "CASE WHEN loyalty_tier IS NULL OR loyalty_tier = '' THEN 'STANDARD' ELSE loyalty_tier END"
+     },
+     {
+      "type": "formula",
+      "id": "a8",
+      "enabled": true,
+      "target": "tier_rank",
+      "expression": "CASE WHEN loyalty_tier = 'PLATINUM' THEN 4 WHEN loyalty_tier = 'GOLD' THEN 3 WHEN loyalty_tier = 'SILVER' THEN 2 ELSE 1 END"
+     },
+     {
+      "type": "formula",
+      "id": "a9",
+      "enabled": true,
+      "target": "display_name",
+      "expression": "CASE WHEN first_name = '' THEN 'Guest' ELSE first_name END || ' - ' || customer_id"
+     },
+     {
+      "type": "formula",
+      "id": "a10",
+      "enabled": true,
+      "target": "tenure_days",
+      "expression": "DATEDIFF(DATE'2026-11-30', signup_date)"
+     },
+     {
+      "type": "formula",
+      "id": "a11",
+      "enabled": true,
+      "target": "signup_year",
+      "expression": "YEAR(signup_date)"
+     }
+    ]
+   },
+   "inputs": [
+    "src_customers"
+   ]
+  },
+  {
+   "id": "f_key",
+   "template": "filter",
+   "desc": "RemoveRowsOnEmpty",
+   "config": {
+    "condition": "customer_id IS NOT NULL AND customer_id <> ''"
+   },
+   "inputs": [
+    "prep_customers"
+   ]
+  },
+  {
+   "id": "topn_customer_latest",
+   "template": "sql",
+   "desc": "Top N: no visual operator in v2 -> sql (kept)",
+   "config": {
+    "query": "SELECT row_id, customer_id, first_name, country_iso, signup_date, loyalty_tier, tier_rank, display_name, tenure_days, signup_year FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY signup_date DESC NULLS LAST, row_id DESC) AS rn FROM f_key) WHERE rn = 1"
+   },
+   "inputs": [
+    "f_key"
+   ]
+  },
+  {
+   "id": "out_crm_customers_dedup",
+   "template": "output",
+   "desc": "managed output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "crm_customers_dedup",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "topn_customer_latest"
+   ]
+  }
+ ]
+}

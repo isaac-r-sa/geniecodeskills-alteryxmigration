@@ -1,0 +1,30 @@
+{
+  "type": "Snowflake",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "dwh_snowflake_demand",
+    "mode": "table",
+    "schema": "DEMAND",
+    "table": "WEEKLY_DEMAND_FEATURES"
+  },
+  "schema": {
+    "columns": [],
+    "userModified": false
+  },
+  "tags": [
+    "output",
+    "partitioned"
+  ],
+  "description": "Weekly demand features per SKU and store, partitioned by ISO week.",
+  "partitioning": {
+    "dimensions": [
+      {
+        "name": "week",
+        "type": "time",
+        "timeUnit": "ISOWEEK"
+      }
+    ],
+    "files": []
+  }
+}

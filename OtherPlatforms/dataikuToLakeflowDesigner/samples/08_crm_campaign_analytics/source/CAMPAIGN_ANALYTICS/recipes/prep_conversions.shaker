@@ -1,0 +1,97 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "steps": [
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "customer_id"
+        ],
+        "mode": "TRIM"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "customer_id"
+        ],
+        "mode": "TO_UPPER"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ParseDate",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "order_ts"
+        ],
+        "formats": [
+          "yyyy-MM-dd HH:mm:ss"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "outputColumn": "order_amount_r",
+        "expression": "round(toNumber(val(\"order_amount\")) * 100) / 100"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnsSelector",
+      "params": {
+        "mode": "REMOVE",
+        "appliesTo": "COLUMNS",
+        "columns": [
+          "order_amount"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnRenamer",
+      "params": {
+        "renamingRules": [
+          {
+            "from": "order_amount_r",
+            "to": "order_amount"
+          }
+        ]
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

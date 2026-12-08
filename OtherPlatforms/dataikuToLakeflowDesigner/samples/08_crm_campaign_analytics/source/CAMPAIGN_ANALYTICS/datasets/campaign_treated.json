@@ -1,0 +1,25 @@
+{
+  "type": "Filesystem",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "managed_hdfs",
+    "path": "campaign_treated"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "campaign_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

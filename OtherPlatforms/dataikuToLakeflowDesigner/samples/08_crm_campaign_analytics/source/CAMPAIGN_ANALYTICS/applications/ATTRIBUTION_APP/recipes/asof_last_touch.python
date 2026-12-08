@@ -1,0 +1,8 @@
+# pandas merge_asof: nearest EARLIER contact per conversion, tolerance = window, by customer
+import pandas as pd
+conv = dataiku.Dataset('conv_cc').get_dataframe()
+touches = dataiku.Dataset('touches_cc').get_dataframe()
+conv = conv.sort_values('order_ts'); touches = touches.sort_values(['contact_ts', 'contact_id'])
+out = pd.merge_asof(conv, touches, left_on='order_ts', right_on='contact_ts', by='customer_id',
+                    direction='backward', tolerance=pd.Timedelta(days=${attribution_window_days}))
+dataiku.Dataset('asof_out').write_with_schema(out.dropna(subset=['contact_id']))

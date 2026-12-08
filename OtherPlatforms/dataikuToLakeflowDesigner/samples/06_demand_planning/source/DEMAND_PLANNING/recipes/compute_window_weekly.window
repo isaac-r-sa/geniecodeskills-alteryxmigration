@@ -1,0 +1,102 @@
+{
+  "windows": [
+    {
+      "prefix": "",
+      "enablePartitioning": true,
+      "partitioningColumns": [
+        "sku_num",
+        "store_code"
+      ],
+      "enableOrdering": true,
+      "orders": [
+        {
+          "column": "week_start",
+          "desc": false
+        }
+      ],
+      "rowNumber": false,
+      "rank": false,
+      "denseRank": false,
+      "values": [
+        {
+          "column": "net_amount_sum",
+          "fn": "lag",
+          "offset": 1
+        },
+        {
+          "column": "net_amount_sum",
+          "fn": "lag",
+          "offset": 2
+        },
+        {
+          "column": "net_amount_sum",
+          "fn": "lag",
+          "offset": 52
+        },
+        {
+          "column": "net_amount_sum",
+          "fn": "lead",
+          "offset": 1
+        },
+        {
+          "column": "qty_sum",
+          "fn": "sum",
+          "frame": "UNBOUNDED_PRECEDING_CURRENT"
+        },
+        {
+          "column": "week_start",
+          "fn": "lagDiff",
+          "offset": 1,
+          "unit": "DAYS"
+        }
+      ]
+    },
+    {
+      "prefix": "r4_",
+      "enablePartitioning": true,
+      "partitioningColumns": [
+        "sku_num",
+        "store_code"
+      ],
+      "enableOrdering": true,
+      "orders": [
+        {
+          "column": "week_start",
+          "desc": false
+        }
+      ],
+      "frame": {
+        "limitPreceding": 3,
+        "limitFollowing": 0
+      },
+      "values": [
+        {
+          "column": "net_amount_sum",
+          "fn": "avg"
+        }
+      ]
+    },
+    {
+      "prefix": "",
+      "enablePartitioning": true,
+      "partitioningColumns": [
+        "store_code",
+        "week_start"
+      ],
+      "enableOrdering": true,
+      "orders": [
+        {
+          "column": "net_amount_sum",
+          "desc": true
+        }
+      ],
+      "rowNumber": false,
+      "rank": true,
+      "denseRank": true,
+      "values": []
+    }
+  ],
+  "postFilter": {
+    "enabled": false
+  }
+}

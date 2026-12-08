@@ -1,0 +1,54 @@
+{
+  "type": "Filesystem",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "managed_hdfs",
+    "path": "attribution_touch_de"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "order_id",
+        "type": "string"
+      },
+      {
+        "name": "contact_id",
+        "type": "string"
+      },
+      {
+        "name": "campaign_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "country_iso",
+        "type": "string"
+      },
+      {
+        "name": "n_touches",
+        "type": "bigint"
+      },
+      {
+        "name": "last_touch_flag",
+        "type": "int"
+      },
+      {
+        "name": "touch_lag_seconds",
+        "type": "bigint"
+      },
+      {
+        "name": "linear_credit_eur",
+        "type": "double"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed",
+    "exposed"
+  ]
+}

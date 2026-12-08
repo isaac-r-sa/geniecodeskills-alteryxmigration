@@ -1,0 +1,27 @@
+{
+  "@type": "mappingTask",
+  "name": "mt_member_scd2",
+  "mapping": "m_LO_MEMBER_SCD2",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "runtimeEnvironment": "Serverless_Loyalty_Prod",
+  "agentGroup": "serverless",
+  "inOutParameters": [],
+  "inputParameters": [
+    {
+      "name": "$$AS_OF",
+      "source": "taskflow.p_as_of"
+    },
+    {
+      "name": "$$DIM_MAX_KEY",
+      "value": "769"
+    }
+  ],
+  "sessionOptions": {
+    "targetTruncate": false,
+    "errorHandling": "Stop",
+    "stopOnErrorRows": 0
+  },
+  "preSQL": [],
+  "postSQL": [],
+  "createdBy": "daphne.koch"
+}

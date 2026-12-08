@@ -1,0 +1,43 @@
+{
+  "windows": [
+    {
+      "prefix": "",
+      "enablePartitioning": true,
+      "partitioningColumns": [
+        "customer_id"
+      ],
+      "enableOrdering": true,
+      "orders": [
+        {
+          "column": "return_day",
+          "desc": false
+        }
+      ],
+      "rowNumber": false,
+      "rank": true,
+      "rankColumnName": "rank_day",
+      "denseRank": false,
+      "frame": {
+        "type": "RANGE_VALUE",
+        "limitPreceding": 30,
+        "limitFollowing": 0,
+        "unit": "DAYS"
+      }
+    }
+  ],
+  "values": [
+    {
+      "column": "return_id",
+      "aggregation": "count",
+      "outputName": "returns_30d"
+    },
+    {
+      "column": "refund_amount",
+      "aggregation": "sum",
+      "outputName": "refund_30d"
+    }
+  ],
+  "postFilter": {
+    "enabled": false
+  }
+}

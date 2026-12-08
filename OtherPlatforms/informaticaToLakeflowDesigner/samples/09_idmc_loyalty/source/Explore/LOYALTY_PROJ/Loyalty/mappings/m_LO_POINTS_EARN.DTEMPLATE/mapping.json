@@ -1,0 +1,433 @@
+{
+  "@type": "mapping",
+  "@version": "3.0",
+  "name": "m_LO_POINTS_EARN",
+  "description": "Points ledger: tier multiplier (lookup), campaign multiplier by date range (lookup, Return any), router EARN/REVERSAL, redemptions as REDEEM debits, union by name, sequence on the sorted rows.",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "createdBy": "daphne.koch",
+  "parameters": [],
+  "sources": [
+    {
+      "name": "src_lo_stg_txn_line",
+      "connection": "UC_LOYALTY",
+      "table": "lo_stg_txn_line"
+    },
+    {
+      "name": "src_lo_stg_redemption",
+      "connection": "UC_LOYALTY",
+      "table": "lo_stg_redemption"
+    },
+    {
+      "name": "src_MEMBER_MASKED",
+      "connection": "UC_LOYALTY",
+      "table": "lo_member_masked"
+    }
+  ],
+  "mapplets": [],
+  "transformations": [
+    {
+      "name": "JNR_MEMBER",
+      "type": "Joiner",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "mem_member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "mem_tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "joinType": "Normal",
+        "masterSource": "src_MEMBER_MASKED",
+        "joinCondition": "member_id = mem_member_id"
+      }
+    },
+    {
+      "name": "LKP_TIER",
+      "type": "Lookup",
+      "ports": [
+        {
+          "name": "tier_key",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "multiplier",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "lookupTable": "tier_rules",
+        "lookupCondition": "tier_code = tier_key",
+        "multipleMatchPolicy": "Return first row",
+        "returnPorts": [
+          "multiplier"
+        ],
+        "defaultValue": 1.0
+      }
+    },
+    {
+      "name": "LKP_CAMPAIGN",
+      "type": "Lookup",
+      "ports": [
+        {
+          "name": "category_clean",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_date",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "campaign_id",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        },
+        {
+          "name": "campaign_mult",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "lookupTable": "campaigns",
+        "lookupSqlOverride": "SELECT campaign_id, UPPER(TRIM(category)) AS category, start_date, end_date, campaign_mult FROM campaigns",
+        "lookupCondition": "category = category_clean AND start_date <= txn_date AND (end_date IS NULL OR end_date >= txn_date)",
+        "multipleMatchPolicy": "Return any value",
+        "returnPorts": [
+          "campaign_id",
+          "campaign_mult"
+        ],
+        "defaultValue": {
+          "campaign_mult": 1.0
+        }
+      }
+    },
+    {
+      "name": "EXP_EARN",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "net_amount",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "multiplier",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "campaign_mult",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "category_clean",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "earn_points",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "IIF(category_clean = 'GIFTCARD', 0, ROUND(net_amount * multiplier * campaign_mult, 0))"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "RTR_LINE",
+      "type": "Router",
+      "ports": [
+        {
+          "name": "is_refund",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "groups": [
+          {
+            "name": "EARN",
+            "condition": "is_refund = 'N'"
+          },
+          {
+            "name": "REVERSAL",
+            "condition": "is_refund = 'Y'"
+          }
+        ],
+        "defaultGroup": "DEFAULT"
+      }
+    },
+    {
+      "name": "EXP_EARN_ROW",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "earn_points",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "ledger_type",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "'EARN'"
+        },
+        {
+          "name": "points",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "earn_points"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "EXP_REV_ROW",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "earn_points",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "ledger_type",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "'REVERSAL'"
+        },
+        {
+          "name": "points",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "-earn_points"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "EXP_REDEEM",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "points_used",
+          "datatype": "integer",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "ledger_type",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "'REDEEM'"
+        },
+        {
+          "name": "points",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "-points_used"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "UNI_LEDGER",
+      "type": "Union",
+      "ports": [],
+      "properties": {
+        "unionMode": "by name",
+        "groups": [
+          "EXP_EARN_ROW",
+          "EXP_REV_ROW",
+          "EXP_REDEEM"
+        ]
+      }
+    },
+    {
+      "name": "SRT_LEDGER",
+      "type": "Sorter",
+      "ports": [
+        {
+          "name": "ledger_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "line_no",
+          "datatype": "integer",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "ledger_type",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "redeem_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "sortKeys": [
+          {
+            "field": "ledger_ts"
+          },
+          {
+            "field": "txn_id"
+          },
+          {
+            "field": "line_no"
+          },
+          {
+            "field": "ledger_type"
+          },
+          {
+            "field": "redeem_id"
+          }
+        ]
+      }
+    },
+    {
+      "name": "SEQ_LEDGER",
+      "type": "Sequence Generator",
+      "ports": [
+        {
+          "name": "ledger_id",
+          "datatype": "bigint",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "startValue": 1,
+        "increment": 1,
+        "connectedTo": "SRT_LEDGER"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "src_lo_stg_txn_line",
+      "fromPort": "member_id",
+      "to": "JNR_MEMBER",
+      "toPort": "member_id"
+    },
+    {
+      "from": "src_MEMBER_MASKED",
+      "fromPort": "mem_member_id",
+      "to": "JNR_MEMBER",
+      "toPort": "mem_member_id"
+    },
+    {
+      "from": "JNR_MEMBER",
+      "fromPort": "mem_tier_code",
+      "to": "LKP_TIER",
+      "toPort": "tier_key"
+    },
+    {
+      "from": "JNR_MEMBER",
+      "fromPort": "txn_date",
+      "to": "LKP_CAMPAIGN",
+      "toPort": "txn_date"
+    },
+    {
+      "from": "LKP_TIER",
+      "fromPort": "multiplier",
+      "to": "LKP_CAMPAIGN",
+      "toPort": "category_clean"
+    },
+    {
+      "from": "LKP_CAMPAIGN",
+      "fromPort": "campaign_mult",
+      "to": "EXP_EARN",
+      "toPort": "campaign_mult"
+    },
+    {
+      "from": "EXP_EARN",
+      "fromPort": "earn_points",
+      "to": "RTR_LINE",
+      "toPort": "is_refund"
+    },
+    {
+      "from": "RTR_LINE",
+      "fromPort": "EARN",
+      "to": "EXP_EARN_ROW",
+      "toPort": "earn_points"
+    },
+    {
+      "from": "RTR_LINE",
+      "fromPort": "REVERSAL",
+      "to": "EXP_REV_ROW",
+      "toPort": "earn_points"
+    },
+    {
+      "from": "src_lo_stg_redemption",
+      "fromPort": "points_used",
+      "to": "EXP_REDEEM",
+      "toPort": "points_used"
+    },
+    {
+      "from": "UNI_LEDGER",
+      "fromPort": "combined",
+      "to": "SRT_LEDGER",
+      "toPort": "ledger_ts"
+    },
+    {
+      "from": "SRT_LEDGER",
+      "fromPort": "sorted",
+      "to": "SEQ_LEDGER",
+      "toPort": "ledger_id"
+    }
+  ],
+  "targets": [
+    {
+      "name": "TGT_lo_points_ledger",
+      "connection": "UC_LOYALTY",
+      "table": "lo_points_ledger",
+      "operation": "Truncate and Insert"
+    }
+  ],
+  "dynamicFieldRules": []
+}

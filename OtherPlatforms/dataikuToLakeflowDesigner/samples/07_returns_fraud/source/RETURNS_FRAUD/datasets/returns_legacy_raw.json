@@ -1,0 +1,58 @@
+{
+  "type": "Filesystem",
+  "managed": false,
+  "formatType": "csv",
+  "params": {
+    "connection": "fs_landing",
+    "path": "/fraud/legacy/returns_2019_2024.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "ret_no",
+        "type": "string"
+      },
+      {
+        "name": "purchase_id",
+        "type": "string"
+      },
+      {
+        "name": "store_id",
+        "type": "string"
+      },
+      {
+        "name": "cust_nm",
+        "type": "string"
+      },
+      {
+        "name": "cust_addr",
+        "type": "string"
+      },
+      {
+        "name": "ret_dt",
+        "type": "string"
+      },
+      {
+        "name": "amt",
+        "type": "string"
+      },
+      {
+        "name": "rsn",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "style": "excel",
+    "charset": "utf8",
+    "skipRowsBeforeHeader": 0,
+    "parseHeaderRow": true
+  }
+}

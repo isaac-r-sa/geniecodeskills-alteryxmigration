@@ -1,0 +1,761 @@
+{
+ "name": "z1_clean",
+ "readme": "# DEMAND_PLANNING / Clean (fixed, Informatica v2 generator)\nOutputs: sales_clean, tender_pivot, stores_dedup, distinct_sku_channel.\n\nTimezone: Z-suffixed sale_ts converted UTC -> Europe/Berlin (NTZ). DateDifference DAYS = elapsed days. Pivot = aggregate with conditional expressions.",
+ "nodes": [
+  {
+   "id": "src_sales_raw",
+   "template": "source",
+   "desc": "file sales_raw.csv",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_01/raw/src/sales_raw.csv",
+     "format": "csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_stores_raw",
+   "template": "source",
+   "desc": "file stores_raw.csv",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_01/raw/src/stores_raw.csv",
+     "format": "csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_channel_map",
+   "template": "source",
+   "desc": "table channel_map",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.channel_map"
+    }
+   }
+  },
+  {
+   "id": "p_keys_normalize",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "Step group normalize_keys (TRIM, UPPER); disabled steps skipped",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "UPPER(TRIM(store_code)) AS store_code",
+     "TRIM(sku_raw) AS sku_raw",
+     "TRIM(channel) AS channel",
+     "TRIM(status) AS status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card"
+    ]
+   },
+   "inputs": [
+    "src_sales_raw"
+   ]
+  },
+  {
+   "id": "f_status_complete",
+   "template": "filter",
+   "desc": "FilterOnValue SUBSTRING + LOWERCASE",
+   "config": {
+    "condition": "LOWER(status) LIKE '%complet%'"
+   },
+   "inputs": [
+    "p_keys_normalize"
+   ]
+  },
+  {
+   "id": "f_sku_pattern",
+   "template": "filter",
+   "desc": "FilterOnValue PATTERN + LOWERCASE",
+   "config": {
+    "condition": "LOWER(sku_raw) RLIKE '^\\\\s*sku-\\\\d{5}\\\\s*$'"
+   },
+   "inputs": [
+    "f_status_complete"
+   ]
+  },
+  {
+   "id": "p_sku_digits",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "RegexpExtractor",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "REGEXP_EXTRACT(sku_raw, '(\\\\d{5})', 1) AS sku_digits"
+    ]
+   },
+   "inputs": [
+    "f_sku_pattern"
+   ]
+  },
+  {
+   "id": "p_sku_num",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "toNumber / substring (0-based DSS -> 1-based Spark)",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "CAST(sku_digits AS INT) AS sku_num",
+     "SUBSTRING(sku_raw, 1, 3) AS sku_prefix"
+    ]
+   },
+   "inputs": [
+    "p_sku_digits"
+   ]
+  },
+  {
+   "id": "j_channel_map",
+   "template": "join",
+   "version": "1.0.0",
+   "desc": "FindReplace 12 pairs -> mapping join (kept from baseline, verified correct)",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "LOWER(left.channel) = right.src_value",
+    "expressions": [
+     "left.order_id",
+     "left.line_no",
+     "left.store_code",
+     "left.sku_raw",
+     "COALESCE(right.channel_out, left.channel) AS channel",
+     "left.status",
+     "left.sale_ts",
+     "left.receipt_ts",
+     "left.qty",
+     "left.unit_price",
+     "left.discount_amt",
+     "left.promo_code",
+     "left.tender_cash",
+     "left.tender_card",
+     "left.sku_digits",
+     "left.sku_num",
+     "left.sku_prefix"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "p_sku_num",
+     "input_port": "left"
+    },
+    {
+     "node": "src_channel_map",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "p_channel_fill",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "CASE WHEN channel IS NULL OR channel = '' THEN 'UNKNOWN' ELSE channel END AS channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix"
+    ]
+   },
+   "inputs": [
+    "j_channel_map"
+   ]
+  },
+  {
+   "id": "p_store_split",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "ColumnSplitter + isBlank before the fill",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix",
+     "ELEMENT_AT(SPLIT(store_code, '-'), 1) AS region_code",
+     "ELEMENT_AT(SPLIT(store_code, '-'), 2) AS store_num",
+     "IF(discount_amt IS NULL, 0, 1) AS has_disc"
+    ]
+   },
+   "inputs": [
+    "p_channel_fill"
+   ]
+  },
+  {
+   "id": "p_fill_numeric",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "COALESCE(qty, 0) AS qty",
+     "unit_price",
+     "COALESCE(discount_amt, 0) AS discount_amt",
+     "CASE WHEN promo_code IS NULL OR promo_code = '' THEN 'NONE' ELSE promo_code END AS promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix",
+     "region_code",
+     "store_num",
+     "has_disc"
+    ]
+   },
+   "inputs": [
+    "p_store_split"
+   ]
+  },
+  {
+   "id": "p_parse_dates",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "DateParser x3 formats + timezone Europe/Berlin (Z converted from UTC)",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "CASE WHEN sale_ts LIKE '%Z' THEN CONVERT_TIMEZONE('UTC', 'Europe/Berlin', CAST(TRY_TO_TIMESTAMP(sale_ts, \"yyyy-MM-dd'T'HH:mm:ssXXX\") AS TIMESTAMP_NTZ)) ELSE COALESCE(CAST(TRY_TO_TIMESTAMP(sale_ts, 'yyyy-MM-dd HH:mm:ss') AS TIMESTAMP_NTZ), CAST(TRY_TO_TIMESTAMP(sale_ts, 'dd.MM.yyyy HH:mm') AS TIMESTAMP_NTZ)) END AS sale_ts",
+     "CAST(TRY_TO_TIMESTAMP(receipt_ts, 'yyyy-MM-dd HH:mm:ss') AS TIMESTAMP_NTZ) AS receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix",
+     "region_code",
+     "store_num",
+     "has_disc"
+    ]
+   },
+   "inputs": [
+    "p_fill_numeric"
+   ]
+  },
+  {
+   "id": "f_sale_ts_not_null",
+   "template": "filter",
+   "desc": "RemoveRowsOnEmpty",
+   "config": {
+    "condition": "sale_ts IS NOT NULL"
+   },
+   "inputs": [
+    "p_parse_dates"
+   ]
+  },
+  {
+   "id": "p_derive_time",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "DateDifference DAYS (elapsed) + day",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix",
+     "region_code",
+     "store_num",
+     "has_disc",
+     "CAST(TIMESTAMPDIFF(SECOND, sale_ts, receipt_ts) / 86400 AS INT) AS days_to_receipt",
+     "CAST(sale_ts AS DATE) AS day"
+    ]
+   },
+   "inputs": [
+    "f_sale_ts_not_null"
+   ]
+  },
+  {
+   "id": "p_calendar",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "ISO dayofweek = WEEKDAY + 1",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix",
+     "region_code",
+     "store_num",
+     "has_disc",
+     "days_to_receipt",
+     "day",
+     "WEEKDAY(day) + 1 AS dow_iso",
+     "DATE_SUB(day, WEEKDAY(day)) AS week_start",
+     "IF(WEEKDAY(day) + 1 >= 6, 1, 0) AS is_weekend"
+    ]
+   },
+   "inputs": [
+    "p_derive_time"
+   ]
+  },
+  {
+   "id": "p_net_amount",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "GREL round() -> FLOOR(x + 0.5)",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix",
+     "region_code",
+     "store_num",
+     "has_disc",
+     "days_to_receipt",
+     "day",
+     "dow_iso",
+     "week_start",
+     "is_weekend",
+     "FLOOR((qty * unit_price - discount_amt) * 100 + 0.5) / 100 AS net_amount"
+    ]
+   },
+   "inputs": [
+    "p_calendar"
+   ]
+  },
+  {
+   "id": "p_unfold_channel",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "Unfold dummy columns",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_raw",
+     "channel",
+     "status",
+     "sale_ts",
+     "receipt_ts",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "promo_code",
+     "tender_cash",
+     "tender_card",
+     "sku_digits",
+     "sku_num",
+     "sku_prefix",
+     "region_code",
+     "store_num",
+     "has_disc",
+     "days_to_receipt",
+     "day",
+     "dow_iso",
+     "week_start",
+     "is_weekend",
+     "net_amount",
+     "CASE WHEN channel = 'WEB' THEN 1 ELSE 0 END AS ch_WEB",
+     "CASE WHEN channel = 'STORE' THEN 1 ELSE 0 END AS ch_STORE",
+     "CASE WHEN channel = 'DRIVE' THEN 1 ELSE 0 END AS ch_DRIVE",
+     "CASE WHEN channel = 'DELIVERY' THEN 1 ELSE 0 END AS ch_DELIVERY",
+     "CASE WHEN channel = 'B2B' THEN 1 ELSE 0 END AS ch_B2B",
+     "CASE WHEN channel = 'CALL' THEN 1 ELSE 0 END AS ch_CALL",
+     "CASE WHEN channel = 'pickup' THEN 1 ELSE 0 END AS ch_pickup",
+     "CASE WHEN channel = 'UNKNOWN' THEN 1 ELSE 0 END AS ch_UNKNOWN"
+    ]
+   },
+   "inputs": [
+    "p_net_amount"
+   ]
+  },
+  {
+   "id": "p_select_clean",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "column selection",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "region_code",
+     "store_num",
+     "sku_num",
+     "channel",
+     "sale_ts",
+     "receipt_ts",
+     "days_to_receipt",
+     "day",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "has_disc",
+     "net_amount",
+     "promo_code",
+     "dow_iso",
+     "week_start",
+     "is_weekend",
+     "sku_prefix",
+     "tender_cash",
+     "tender_card",
+     "ch_WEB",
+     "ch_STORE",
+     "ch_DRIVE",
+     "ch_DELIVERY",
+     "ch_B2B",
+     "ch_CALL",
+     "ch_pickup",
+     "ch_UNKNOWN"
+    ]
+   },
+   "inputs": [
+    "p_unfold_channel"
+   ]
+  },
+  {
+   "id": "out_sales_clean",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "sales_clean"
+   },
+   "inputs": [
+    "p_select_clean"
+   ]
+  },
+  {
+   "id": "fold_tenders",
+   "template": "pivot",
+   "version": "1.0.0",
+   "desc": "Fold multiple columns -> pivot mode unpivot",
+   "config": {
+    "mode": "unpivot",
+    "unpivot_columns": [
+     {
+      "expr": "tender_cash"
+     },
+     {
+      "expr": "tender_card"
+     }
+    ],
+    "key_column_name": "tender_type",
+    "value_column_name": "tender_amount"
+   },
+   "inputs": [
+    "p_select_clean"
+   ]
+  },
+  {
+   "id": "p_tender_keep",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "day",
+     "tender_type",
+     "tender_amount"
+    ]
+   },
+   "inputs": [
+    "fold_tenders"
+   ]
+  },
+  {
+   "id": "pivot_tender",
+   "template": "aggregate",
+   "desc": "Pivot SUM + computeCount as conditional aggregates",
+   "config": {
+    "group_bys": [
+     {
+      "expr": "store_code"
+     },
+     {
+      "expr": "day"
+     }
+    ],
+    "aggregations": [
+     {
+      "fn": "SUM",
+      "columnExpr": {
+       "expr": "CASE WHEN tender_type = 'tender_cash' THEN tender_amount END",
+       "type": "expr"
+      },
+      "alias": "tender_cash_tender_amount_sum"
+     },
+     {
+      "fn": "SUM",
+      "columnExpr": {
+       "expr": "CASE WHEN tender_type = 'tender_card' THEN tender_amount END",
+       "type": "expr"
+      },
+      "alias": "tender_card_tender_amount_sum"
+     },
+     {
+      "fn": "COUNT",
+      "columnExpr": {
+       "expr": "CASE WHEN tender_type = 'tender_cash' THEN 1 END",
+       "type": "expr"
+      },
+      "alias": "tender_cash_count"
+     },
+     {
+      "fn": "COUNT",
+      "columnExpr": {
+       "expr": "CASE WHEN tender_type = 'tender_card' THEN 1 END",
+       "type": "expr"
+      },
+      "alias": "tender_card_count"
+     }
+    ]
+   },
+   "inputs": [
+    "p_tender_keep"
+   ]
+  },
+  {
+   "id": "out_tender_pivot",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "tender_pivot"
+   },
+   "inputs": [
+    "pivot_tender"
+   ]
+  },
+  {
+   "id": "p_clean_stores",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "UPPER(TRIM(store_code)) AS store_code",
+     "store_name",
+     "region",
+     "format",
+     "open_date",
+     "COALESCE(NULLIF(UPPER(TRIM(active_flag)), ''), 'N') AS active_flag"
+    ]
+   },
+   "inputs": [
+    "src_stores_raw"
+   ]
+  },
+  {
+   "id": "aggregate_dedupe_stores",
+   "template": "aggregate",
+   "desc": "Distinct with count",
+   "config": {
+    "group_bys": [
+     {
+      "expr": "store_code"
+     },
+     {
+      "expr": "store_name"
+     },
+     {
+      "expr": "region"
+     },
+     {
+      "expr": "format"
+     },
+     {
+      "expr": "open_date"
+     },
+     {
+      "expr": "active_flag"
+     }
+    ],
+    "aggregations": [
+     {
+      "fn": "COUNT",
+      "columnExpr": {
+       "expr": "store_code",
+       "type": "expr"
+      },
+      "alias": "count"
+     }
+    ]
+   },
+   "inputs": [
+    "p_clean_stores"
+   ]
+  },
+  {
+   "id": "out_stores_dedup",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "stores_dedup"
+   },
+   "inputs": [
+    "aggregate_dedupe_stores"
+   ]
+  },
+  {
+   "id": "aggregate_distinct_sku_channel",
+   "template": "aggregate",
+   "desc": "Distinct with count",
+   "config": {
+    "group_bys": [
+     {
+      "expr": "sku_num"
+     },
+     {
+      "expr": "channel"
+     }
+    ],
+    "aggregations": [
+     {
+      "fn": "COUNT",
+      "columnExpr": {
+       "expr": "sku_num",
+       "type": "expr"
+      },
+      "alias": "count"
+     }
+    ]
+   },
+   "inputs": [
+    "p_select_clean"
+   ]
+  },
+  {
+   "id": "out_distinct_sku_channel",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "distinct_sku_channel"
+   },
+   "inputs": [
+    "aggregate_distinct_sku_channel"
+   ]
+  }
+ ]
+}

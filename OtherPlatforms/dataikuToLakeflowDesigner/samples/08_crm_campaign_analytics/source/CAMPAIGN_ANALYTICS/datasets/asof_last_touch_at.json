@@ -1,0 +1,33 @@
+{
+  "type": "Filesystem",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "managed_hdfs",
+    "path": "asof_last_touch_at"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "order_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "contact_id",
+        "type": "string"
+      },
+      {
+        "name": "campaign_id",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

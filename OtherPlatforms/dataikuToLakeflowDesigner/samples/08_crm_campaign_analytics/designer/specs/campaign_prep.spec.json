@@ -1,0 +1,587 @@
+{
+ "name": "campaign_prep",
+ "readme": "# CAMPAIGN prep (fixed: v2)\n\nprepare+filter+filter split; transform select + unique for Distinct; join@4 cross_join and left_anti.",
+ "nodes": [
+  {
+   "id": "src_contacts_raw",
+   "template": "source",
+   "desc": "campaign_contacts_raw",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/campaign_contacts_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_contacts",
+   "template": "transform",
+   "desc": "drop _rescued_data",
+   "config": {
+    "mode": "select",
+    "ordered": [
+     "contact_id",
+     "campaign_id",
+     "customer_id",
+     "contact_ts",
+     "channel",
+     "treatment_flag"
+    ],
+    "edits": [
+     {
+      "column": "contact_id",
+      "checked": true
+     },
+     {
+      "column": "campaign_id",
+      "checked": true
+     },
+     {
+      "column": "customer_id",
+      "checked": true
+     },
+     {
+      "column": "contact_ts",
+      "checked": true
+     },
+     {
+      "column": "channel",
+      "checked": true
+     },
+     {
+      "column": "treatment_flag",
+      "checked": true
+     }
+    ]
+   },
+   "inputs": [
+    "src_contacts_raw"
+   ]
+  },
+  {
+   "id": "src_conv_raw",
+   "template": "source",
+   "desc": "conversions_raw",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/conversions_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_conv",
+   "template": "transform",
+   "desc": "drop _rescued_data",
+   "config": {
+    "mode": "select",
+    "ordered": [
+     "order_id",
+     "customer_id",
+     "order_ts",
+     "order_amount"
+    ],
+    "edits": [
+     {
+      "column": "order_id",
+      "checked": true
+     },
+     {
+      "column": "customer_id",
+      "checked": true
+     },
+     {
+      "column": "order_ts",
+      "checked": true
+     },
+     {
+      "column": "order_amount",
+      "checked": true
+     }
+    ]
+   },
+   "inputs": [
+    "src_conv_raw"
+   ]
+  },
+  {
+   "id": "src_cal_raw",
+   "template": "source",
+   "desc": "campaign_calendar",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/campaign_calendar.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_cal",
+   "template": "transform",
+   "desc": "drop _rescued_data",
+   "config": {
+    "mode": "select",
+    "ordered": [
+     "campaign_id",
+     "campaign_start",
+     "campaign_end"
+    ],
+    "edits": [
+     {
+      "column": "campaign_id",
+      "checked": true
+     },
+     {
+      "column": "campaign_start",
+      "checked": true
+     },
+     {
+      "column": "campaign_end",
+      "checked": true
+     }
+    ]
+   },
+   "inputs": [
+    "src_cal_raw"
+   ]
+  },
+  {
+   "id": "src_rfm",
+   "template": "source",
+   "desc": "CRM_CORE.crm_rfm (exposed)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_rfm"
+    }
+   }
+  },
+  {
+   "id": "t_cal",
+   "template": "prepare",
+   "desc": "",
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a19",
+      "enabled": true,
+      "target": "campaign_start",
+      "expression": "CAST(campaign_start AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "a20",
+      "enabled": true,
+      "target": "campaign_end",
+      "expression": "CAST(campaign_end AS DATE)"
+     }
+    ]
+   },
+   "inputs": [
+    "src_cal"
+   ]
+  },
+  {
+   "id": "out_campaign_calendar",
+   "template": "output",
+   "desc": "calendar table",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "campaign_calendar",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "t_cal"
+   ]
+  },
+  {
+   "id": "t_contacts",
+   "template": "prepare",
+   "desc": "Prepare contacts",
+   "config": {
+    "actions": [
+     {
+      "type": "trim",
+      "id": "a21",
+      "enabled": true,
+      "columns": [
+       "customer_id",
+       "campaign_id",
+       "treatment_flag"
+      ],
+      "side": "both"
+     },
+     {
+      "type": "text_case",
+      "id": "a22",
+      "enabled": true,
+      "columns": [
+       "customer_id",
+       "campaign_id",
+       "treatment_flag"
+      ],
+      "case": "upper"
+     },
+     {
+      "type": "formula",
+      "id": "a23",
+      "enabled": true,
+      "target": "contact_ts",
+      "expression": "TO_TIMESTAMP(contact_ts, 'yyyy-MM-dd HH:mm:ss')"
+     }
+    ]
+   },
+   "inputs": [
+    "src_contacts"
+   ]
+  },
+  {
+   "id": "f_contacts",
+   "template": "filter",
+   "desc": "RemoveRowsOnEmpty",
+   "config": {
+    "condition": "customer_id IS NOT NULL AND customer_id <> ''"
+   },
+   "inputs": [
+    "t_contacts"
+   ]
+  },
+  {
+   "id": "f_treated",
+   "template": "filter",
+   "desc": "Split rule 0",
+   "config": {
+    "condition": "treatment_flag = 'T'"
+   },
+   "inputs": [
+    "f_contacts"
+   ]
+  },
+  {
+   "id": "f_holdout",
+   "template": "filter",
+   "desc": "Split rule 1",
+   "config": {
+    "condition": "treatment_flag = 'H' AND NOT (treatment_flag = 'T')"
+   },
+   "inputs": [
+    "f_contacts"
+   ]
+  },
+  {
+   "id": "out_contacts_treated",
+   "template": "output",
+   "desc": "treated contacts",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "contacts_treated",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "f_treated"
+   ]
+  },
+  {
+   "id": "sel_keys",
+   "template": "transform",
+   "desc": "Distinct: keep keys",
+   "config": {
+    "mode": "select",
+    "ordered": [
+     "campaign_id",
+     "customer_id"
+    ],
+    "edits": [
+     {
+      "column": "contact_id",
+      "checked": false
+     },
+     {
+      "column": "campaign_id",
+      "checked": true
+     },
+     {
+      "column": "customer_id",
+      "checked": true
+     },
+     {
+      "column": "contact_ts",
+      "checked": false
+     },
+     {
+      "column": "channel",
+      "checked": false
+     },
+     {
+      "column": "treatment_flag",
+      "checked": false
+     }
+    ]
+   },
+   "inputs": [
+    "f_treated"
+   ]
+  },
+  {
+   "id": "uniq_treated",
+   "template": "unique",
+   "desc": "unique 1.0.0 (distinct keys)",
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "campaign_id",
+     "customer_id"
+    ],
+    "sort_expressions": []
+   },
+   "inputs": [
+    "sel_keys"
+   ]
+  },
+  {
+   "id": "out_campaign_treated",
+   "template": "output",
+   "desc": "distinct treated",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "campaign_treated",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "uniq_treated"
+   ]
+  },
+  {
+   "id": "f_rfm",
+   "template": "filter",
+   "desc": "pre-filter right side",
+   "config": {
+    "condition": "country_iso IS NOT NULL"
+   },
+   "inputs": [
+    "src_rfm"
+   ]
+  },
+  {
+   "id": "cross_cc",
+   "template": "join",
+   "desc": "cross_join true (join_type stays inner)",
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "cross_join": true,
+    "conditions": []
+   },
+   "inputs": [
+    "f_rfm",
+    "t_cal"
+   ]
+  },
+  {
+   "id": "anti_ctl",
+   "template": "join",
+   "desc": "left_anti via join@4 (right columns must be unchecked or projection fails)",
+   "config": {
+    "join_type": "left_anti",
+    "match_case": true,
+    "cross_join": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": "t0.campaign_id = t1.campaign_id"
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "campaign_id",
+        "checked": false
+       },
+       {
+        "column": "customer_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "cross_cc",
+    "uniq_treated"
+   ]
+  },
+  {
+   "id": "sel_control",
+   "template": "transform",
+   "desc": "join@4 keeps all left columns (v1 join expressions did not); select the 4 contract columns",
+   "config": {
+    "mode": "select",
+    "ordered": [
+     "campaign_id",
+     "customer_id",
+     "country_iso",
+     "m_score"
+    ],
+    "edits": [
+     {
+      "column": "campaign_id",
+      "checked": true
+     },
+     {
+      "column": "customer_id",
+      "checked": true
+     },
+     {
+      "column": "country_iso",
+      "checked": true
+     },
+     {
+      "column": "m_score",
+      "checked": true
+     },
+     {
+      "column": "txn_date_max",
+      "checked": false
+     },
+     {
+      "column": "n_txn",
+      "checked": false
+     },
+     {
+      "column": "amount_sum",
+      "checked": false
+     },
+     {
+      "column": "avg_amount",
+      "checked": false
+     },
+     {
+      "column": "spend_running_max",
+      "checked": false
+     },
+     {
+      "column": "store_id_distinct",
+      "checked": false
+     },
+     {
+      "column": "refund_count",
+      "checked": false
+     },
+     {
+      "column": "avg_gap_days",
+      "checked": false
+     },
+     {
+      "column": "r_score",
+      "checked": false
+     },
+     {
+      "column": "f_score",
+      "checked": false
+     },
+     {
+      "column": "rfm_code",
+      "checked": false
+     },
+     {
+      "column": "m_pct",
+      "checked": false
+     },
+     {
+      "column": "value_dense_rank",
+      "checked": false
+     }
+    ]
+   },
+   "inputs": [
+    "anti_ctl"
+   ]
+  },
+  {
+   "id": "out_campaign_control",
+   "template": "output",
+   "desc": "control group",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "campaign_control",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_control"
+   ]
+  },
+  {
+   "id": "t_conv",
+   "template": "prepare",
+   "desc": "Prepare conversions",
+   "config": {
+    "actions": [
+     {
+      "type": "trim",
+      "id": "a24",
+      "enabled": true,
+      "columns": [
+       "customer_id"
+      ],
+      "side": "both"
+     },
+     {
+      "type": "text_case",
+      "id": "a25",
+      "enabled": true,
+      "columns": [
+       "customer_id"
+      ],
+      "case": "upper"
+     },
+     {
+      "type": "formula",
+      "id": "a26",
+      "enabled": true,
+      "target": "order_ts",
+      "expression": "TO_TIMESTAMP(order_ts, 'yyyy-MM-dd HH:mm:ss')"
+     },
+     {
+      "type": "formula",
+      "id": "a27",
+      "enabled": true,
+      "target": "order_amount",
+      "expression": "FLOOR(CAST(order_amount AS DOUBLE) * 100 + 0.5) / 100"
+     }
+    ]
+   },
+   "inputs": [
+    "src_conv"
+   ]
+  },
+  {
+   "id": "out_conversions_clean",
+   "template": "output",
+   "desc": "orders",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "conversions_clean",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "t_conv"
+   ]
+  }
+ ]
+}

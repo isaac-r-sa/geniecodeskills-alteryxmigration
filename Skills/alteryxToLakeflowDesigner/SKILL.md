@@ -18,7 +18,7 @@ When a user provides an Alteryx workflow file (`.yxmd` or `.yxmc`), convert it i
 
 ## Step 0: Operator Discovery (run before every conversion)
 
-The live operator catalog in the agent's system context is the **source of truth**, not this file. Operators and templateVersions are added regularly; the reference table in this file is a snapshot that may be stale.
+The live operator catalog in the agent's system context is the **source of truth**, not this file. Operators and templateVersions are added regularly; the reference table in this file is a snapshot (last verified **2026-11-21** against the docs of 2026-11-18 and UI-saved exports) that may be stale.
 
 1. **Compare the catalog against the "VDP Operator Reference" table below.** At the start of every conversion, list the operators and templateVersions the catalog exposes that this file does not mention (or lists at an older version). Tell the user which new ones were found and use them.
 2. **Always pick an operator first.** The selection priority is: native visual operator > Prepare action > inline custom operator (`inline_udo`) > `sql` > `python`. Never reach for code because this file doesn't mention an operator — the catalog may have added it since the last update.
@@ -73,11 +73,14 @@ When you encounter something not covered by this skill, follow this exact sequen
 |----------|--------|
 | **Prepare** | Ordered action list: formula (CASE WHEN, CAST, COALESCE, TRIM, UPPER, SOUNDEX, REGEXP_EXTRACT, SPLIT + ELEMENT_AT, DATEDIFF, arithmetic, literals), multi_column_formula, cast, replace_value, fill_null, text_case, trim, regex_replace, extract, parse_date, parse_json, rename_columns |
 | **Select** | Pick, rename, reorder, or drop columns only (NOT expressions). `mode: select` with `edits` (column + optional alias), `mode: passthrough` with edits, plus optional dynamic block for keeping/removing columns by type, name pattern, or metadata expression |
-| **Filter** | Row filtering with boolean conditions; v2.0.0 outputs `filtered_data` + `excluded_data` |
-| **Aggregate** | GROUP BY with SUM, AVG, COUNT, COUNT_DISTINCT, MIN, MAX, MEDIAN, STDDEV, VARIANCE, PERCENTILE, FIRST, LAST, CONCAT. Empty `group_bys` = one grand-total row |
-| **Join** | Combining tables on key columns; split_join for Alteryx L/J/R |
+| **Filter** | Row filtering with boolean conditions; v3.0.0 (current) outputs `filtered_data` (Included) + `excluded_data` (Excluded, includes rows where the condition is NULL) |
+| **Aggregate** | GROUP BY with SUM, AVG, COUNT, COUNT_DISTINCT, MIN, MAX, MEAN, MEDIAN, STDDEV, VARIANCE, PERCENTILE (UI list, Nov 2026; FIRST/CONCAT still run in the 2.0.0 body). `columnExpr.type: expr` accepts an **expression argument** (`SUM(CASE WHEN … THEN 1 ELSE 0 END)`). Empty `group_bys` = one grand-total row |
+| **Join** | Combining tables on key columns (2 inputs, or 3+ with `multi_table`); split_join (the default) for Alteryx L/J/R; `cross_join: true` for Append Fields. **Set `match_case: true`**: the default `false` compares string keys as `UPPER(TRIM())` |
+| **Multi-Row Formula** | Running aggregates, row number / rank / dense rank (Record ID, Tile via custom expression), lag/lead, difference from previous row, moving average, exponential smoothing, custom window expression. Replaces SQL window functions for Alteryx Multi-Row Formula, Running Total, Record ID |
+| **Geospatial** | Distance, Find nearest, Make grid (H3), Make shape, Split geometry, Spatial match, Trade area, Spatial join, Spatial aggregations. Replaces Sedona `python` for the Alteryx Spatial palette |
 | **Sort** | ORDER BY — `columnExpr.expr` must be a COLUMN NAME, not an expression |
 | **Limit** | TOP N rows |
+| **Multi-Row Formula** | Values from other rows: running aggregates, row number / rank / dense rank (Record ID), lag/lead, difference from previous row, moving average, exponential smoothing, custom window expression. Use INSTEAD of `sql` window functions. Docs-sourced; YAML template name and keys not yet verified in an export (see new-operators-reference.md §19) |
 | **Pivot/Unpivot** | Reshape wide↔tall |
 | **Combine** | UNION, INTERSECT, EXCEPT — ONE variadic `data` input port for N inputs; `union_by_name` + `allow_missing_columns` map to Alteryx Union ByName |
 | **Unique** | Deduplicate rows (full-row or by column subset, with optional sort to control which row is kept) |
@@ -143,7 +146,7 @@ Register a `python-run-function`, `uc-udf`, or `uc-udtf` in `.user_defined_opera
 
 ### Priority 4: SQL (ONLY after the mandatory pre-check passes, and only for these specific patterns)
 
-- **Window functions**: ROW_NUMBER, RANK, DENSE_RANK, NTILE, LAG, LEAD, SUM/AVG/COUNT OVER(...)
+- **Window functions** that **Multi-Row Formula** cannot express (check it first: running SUM/AVG/MIN/MAX/COUNT, ROW_NUMBER, RANK, DENSE_RANK, LAG/LEAD, differences, moving averages and any custom `… OVER (…)` expression are all Multi-Row Formula types)
 - **COLLECT_LIST / COLLECT_SET** — returns arrays, not supported by Aggregate
 - **CTEs** — ONLY when required for SEQUENCE/EXPLODE or self-referencing subqueries
 - **SEQUENCE + EXPLODE** (calendar/date generation)
@@ -258,9 +261,9 @@ When an Alteryx tool's logic contains BOTH simple expressions AND complex operat
 | Pattern | Why |
 |---|---|
 | Window functions | `SUM() OVER (PARTITION BY ... ORDER BY ...)` |
-| Running totals | `SUM(col) OVER (... ROWS UNBOUNDED PRECEDING)` |
+| Running totals | **Multi-Row Formula** (Running aggregate). SQL only headless: `SUM(col) OVER (… ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)` (default frame is RANGE: ties on the order key are summed together) |
 | Deduplication | `ROW_NUMBER() OVER (PARTITION BY key ...) WHERE rn = 1` |
-| NTILE / ranking | `NTILE(10) OVER (ORDER BY ...)` |
+| NTILE / ranking | **Multi-Row Formula** (Row number / rank; NTILE via Custom expression `NTILE(10) OVER (ORDER BY …)`) |
 | ~~COUNT DISTINCT~~ | ✅ Now supported by visual **Aggregate** operator as `COUNT_DISTINCT` — no SQL needed |
 | Subqueries / CTEs | Multi-step logic referencing intermediate results |
 | QUALIFY | Row-level filter on window results |
@@ -268,6 +271,8 @@ When an Alteryx tool's logic contains BOTH simple expressions AND complex operat
 | SEQUENCE + EXPLODE | Calendar/date spine generation |
 
 ### Aggregate Operator — Capabilities & Limitations
+
+> **Nov 2026 update (docs of 2026-11-18 + UI exports):** the Aggregate function picker lists `AVG, COUNT, COUNT DISTINCT, MAX, MEAN, MEDIAN, MIN, PERCENTILE, STDDEV, SUM, VARIANCE`. `FIRST` / `LAST` / `CONCAT` moved to **Pivot** (value aggregation). The 2.0.0 run body still executes `FIRST`/`CONCAT` configs, so existing pipelines keep working, but for new conversions: Summarize First/Last → `MAX(named_struct('k', <order col>, 'v', <value>))` in Aggregate (expression argument) and read `.v` in a Prepare formula, or a Unique with order-by; Concatenate → Pivot CONCAT or `sql` `array_join(array_sort(collect_list(x)), sep)`. `MEDIAN`/`PERCENTILE`/`AVG` return **DOUBLE**: cast to `DECIMAL(38,9)` before `ROUND(…, 2)` when comparing to the cent (a midpoint like 9.255 is stored as 9.25499… and rounds down).
 
 **✅ Supported:** SUM, AVG, COUNT, COUNT_DISTINCT, MIN, MAX, MEDIAN, STDDEV, VARIANCE, PERCENTILE, FIRST, LAST, CONCAT
 
@@ -385,22 +390,24 @@ When an Alteryx tool's logic contains BOTH simple expressions AND complex operat
 
 | Template (YAML) | UI label | Inputs (port → upstream output) | Output port | Required `config` keys |
 |---|---|---|---|---|
-| `source` | Source | (none) | `data` | `file_source: {path, format, header, inferSchema, ...}` **OR** `table_source: {tableName: "catalog.schema.table"}` |
-| `output` | Output | `data` | (terminal) | Three output types: **Table** (`output_type: table`) — `catalog`, `schema`, `table_name`; **Materialized View** (`output_type: materialized_view`) — publishes as an MV in UC that refreshes on each run; **File** (`output_type: file`) — `catalog`, `schema`, `volume`, `file_name`, `file_type: csv/json/excel`. **Write modes** (table & file): `overwrite` (default), `append` (adds rows to existing), **`merge`** (table only — upserts by `merge_keys`). Preview is read-only (expected `TABLE_OR_VIEW_NOT_FOUND` on first run); actual write happens on Run All. |
+| `source` | Source | (none) | `data` | **v3.0.0 (current)**: `table_source: {tableName: catalog.schema.table}` or `file_source: {path, format: '"csv"', ...}` (option values are JSON-encoded strings, e.g. `format: '"csv"'`, `schemaEvolutionMode: '"none"'`). Older notes: `file_source: {path, format, header, inferSchema, ...}` **OR** `table_source: {tableName: "catalog.schema.table"}` |
+| `output` | Output | `data` | `result` (optional outgoing port, reads the persisted asset back) | **v4.0.0 (current)** table: `catalog`, `schema`, `table_name`, `write_mode`. File: `output_type: file`, `catalog`, `schema`, `volume`, `directory_path` ("" = volume root), `file_name`, `write_mode`, `file_type`, `sheet_name` (Excel). Older notes: Three output types: **Table** (`output_type: table`) — `catalog`, `schema`, `table_name`; **Materialized View** (`output_type: materialized_view`) — publishes as an MV in UC that refreshes on each run; **File** (`output_type: file`) — `catalog`, `schema`, `volume`, `file_name`, `file_type: csv/json/excel`; File destinations can also be **Google Drive** or **Microsoft 365 (SharePoint)** via the Genie Code connector and a Folder URL (max 2.75 MiB, full-file replace, YAML keys unverified — see new-operators-reference.md §13). **Write modes** (table & file): `overwrite` (default), `append` (adds rows to existing), **`merge`** (table only — upserts by `merge_keys`). Preview is read-only (expected `TABLE_OR_VIEW_NOT_FOUND` on first run); actual write happens on Run All. |
 | `ai_function` | AI Function | `data` | `ai_data` | `expressions: [SQL expressions calling ai_* functions]` (returns those columns plus `*`) |
-| `aggregate` | Aggregate | `data` | `aggregated_data` | `group_bys: [{expr, type: expr}, ...]`, `aggregations: [{columnExpr: {expr, type: expr}, fn, alias}, ...]`. Supported `fn`: AVG, COUNT, **COUNT_DISTINCT**, **FIRST**, **LAST**, **CONCAT**, MAX, MEAN, MEDIAN, MIN, PERCENTILE, STDDEV, SUM, VARIANCE. FIRST/LAST are non-deterministic without upstream Sort. CONCAT joins strings with optional `separator` (default `", "`). |
-| `combine` | Combine | `data` (ONE variadic port — wire every input to `data`) | `combined_data` | `operator`: UNION / INTERSECT / EXCEPT / MINUS; `quantifier`: ALL / DISTINCT; optional `union_by_name` + `allow_missing_columns` (Alteryx Union "By Name"). Older versions used separate `data_0` / `data_1` ports — do not emit those. |
-| `filter` | Filter | `data` | `filtered_data` (v1.0.0) **or** `filtered_data` + `excluded_data` (v2.0.0) | `condition: "<SQL boolean expression>"`. **v2.0.0** (recommended) emits **two output ports**: `filtered_data` (matching rows — Alteryx True) and `excluded_data` (non-matching — Alteryx False). Maps directly to Alteryx Filter T/F. Always use `templateVersion: 2.0.0` when both branches are needed. |
-| `join` | Join | Several inputs on ONE input port in current versions (older versions used separate `left` / `right` ports — confirm the port name and how the left/right roles are assigned in the live catalog, Step 0) | `joined_data` (standard) **or** `joined_data` + `left_unmatched` + `right_unmatched` (split_join) | `join_type`: inner / left / right / full / cross_join / **split_join**; `join_conditions: "left.col_a = right.col_b AND ..."` (always use the `left.` / `right.` aliases). Optional `expressions: [select-expressions]` — **always set explicit expressions** (never empty `[]`). **split_join** (recommended for Alteryx Join) produces 3 output ports mapping directly to Alteryx L/J/R. |
-| `limit` | Limit | `data` | `limited_data` | `n: <integer>` — verified |
-| `pivot` | Pivot | `data` | `pivoted_data` | **Rows → Columns mode**: `mode: pivot`, `group_by: [<col>, ...]`, `pivot_column: <col>`, `value_column: <col>`, `agg: count\|sum\|avg\|min\|max`. **Columns → Rows mode**: `mode: unpivot`, `id_columns: [...]`, `value_columns: [...]`, `key_name: <out_key>`, `value_name: <out_value>` — verified |
+| `aggregate` | Aggregate | `data` | `aggregated_data` | **v2.0.0 (current)**. `group_bys: [{expr, type: expr}, ...]`, `aggregations: [{columnExpr: {expr, type: expr}, fn, alias}, ...]`. Supported `fn`: AVG, COUNT, **COUNT_DISTINCT**, **FIRST**, **LAST**, **CONCAT**, MAX, MEAN, MEDIAN, MIN, PERCENTILE, STDDEV, SUM, VARIANCE. FIRST/LAST are non-deterministic without upstream Sort. CONCAT joins strings with optional `separator` (default `", "`). |
+| `combine` | Combine | `data` (ONE variadic port — wire every input to `data`) | `combined_data` | **v2.0.0 (current)**. `operator`: UNION / INTERSECT / EXCEPT / MINUS; `quantifier`: ALL / DISTINCT; optional `union_by_name` + `allow_missing_columns` (Alteryx Union "By Name"). Older versions used separate `data_0` / `data_1` ports — do not emit those. |
+| `filter` | Filter | `data` | `filtered_data` + `excluded_data` (v2.0.0 and v3.0.0) | **v3.0.0 (current)**: `condition: <SQL boolean>` PLUS `condition_model: {operator: AND, groups: [{operator: OR, conditions: [{type: structured, expression: <SQL boolean>}]}]}` — keep `condition` and `condition_model` consistent. Older notes: `condition: "<SQL boolean expression>"`. **v2.0.0** (recommended) emits **two output ports**: `filtered_data` (matching rows — Alteryx True) and `excluded_data` (non-matching — Alteryx False). Maps directly to Alteryx Filter T/F. Both v2.0.0 and v3.0.0 expose both branches; emit v3.0.0 for new pipelines. Excluded rows include rows where the condition is NULL. |
+| `join` | Join | `left` + `right` (2 inputs; 3+ inputs with `multi_table: true`) | `joined_data` + `left_unmatched` + `right_unmatched` (split_join, the default) or `joined_data` | **v4.0.0 (verified from UI exports, Nov 2026)**: `join_type`: split_join (default) / inner / left / right / full; `cross_join: true` (+ `cross_join_max_rows`, `cross_join_on_exceed: error/warn/ignore`) instead of a join type; `match_case` (default **false** = string keys compared as `UPPER(TRIM(key))`; set **true** to reproduce Alteryx/Informatica exact matching); `conditions: [{left_input: 0, right_input: 1, join_keys: [{left, right}], join_conditions: "<custom SQL with t0./t1. aliases>"}]`; `columns: [{edits: [{column, checked: false} | {column, alias}], ordered: []}, {…right…}]` replaces `expressions`. Duplicate right names get a `right_` prefix. The old `left.`/`right.` + `expressions` form is v1.0.0 only. `split_join` with v4.0.0 needs exactly two inputs and `cross_join` off (verified 2026-12-08). Legacy v1.0.0/v3.0.0: `join_conditions: "left.a = right.b"` + explicit `expressions`. |
+| `limit` | Limit | `data` | `limited_data` | `limit: "<integer as string>"` (e.g. `limit: "300"`) — verified in a 2026-10 export. The old key `n` is wrong. |
+| `pivot` | Pivot | `data` | `pivoted_data` | **v1.0.0 verified keys**: `mode: pivot` or `mode: unpivot`, `pivot_column`, `value_column`, `agg_fn: SUM`, `null_behavior: "null"`, `unpivot_columns: [{expr, type: column}]`, `key_column_name`, `value_column_name`, `exclude_columns: [{expr, type: column}]`. The key names below are outdated: **Rows → Columns mode**: `mode: pivot`, `group_by: [<col>, ...]`, `pivot_column: <col>`, `value_column: <col>`, `agg: count\|sum\|avg\|min\|max`. **Columns → Rows mode**: `mode: unpivot`, `id_columns: [...]`, `value_columns: [...]`, `key_name: <out_key>`, `value_name: <out_value>` — verified |
 | `sort` | Sort | `data` | `sorted_data` | `sort_expressions: [{columnExpr: {expr, type: expr}, sortBy: ASC / DESC}, ...]`. **`expr` must be a column name — Sort cannot sort by a formula.** Compute the sort key in an upstream Prepare `formula` action, then sort on that column. |
 | `sql` | SQL | `data` (LIST), plus `data__sources` (LIST of `{node, output_port, name, df_name}`) | `result` | `query: "<SQL>"` — references each upstream by its operator `name` as a temp view; supports `:param` widget bindings |
-| `transform` | Select | `data` | `transformed_data` | `expressions: ["*", "expr AS \`alias\`", ...]` — `selectExpr`-style strings; `"*"` keeps all upstream columns. **NOTE**: In the UI this operator is now called **Select** and only picks/renames/reorders/drops columns. For expressions (CASE WHEN, CAST, arithmetic), use `prepare` with a `formula` action instead. The `template: transform` name is kept for backward compatibility in YAML. |
-| `python` | Python | `data` (LIST) | `result` | `code: "<PySpark>"` — `inputs["data"][i]`; assign final DataFrame to `result` |
+| `transform` | Select | `data` | `transformed_data` | **v3.0.0**: `mode: passthrough` (keep all, apply `edits`) or `mode: select` (keep only the listed `edits`, in order); `edits: [{column, alias?, checked?}]`, optional `ordered: [names]`, optional `dynamic` (keep/remove columns by data type, name rule or a metadata formula such as `IsNumeric AND Name LIKE '%_id'`: Alteryx Dynamic Select). No expressions: calculations go to `prepare`. `expressions: [...]` is the v1.0.0 config. |
+| `python` | Python | `data` (LIST) | `result` | `code: "<PySpark>"` — `inputs["data"][i]`; assign final DataFrame to `result`. **v2.0.0**: the code is inlined in `run()`; `config["is_preview"]` is True during previews (guard side effects); parameters via `dbutils.widgets.get()` |
+| `multi_row_formula` | Multi-Row Formula | `data` | (capture from the live catalog) | Ordered `formulas`, each with a new column name, Order by (required), Group by; types Running aggregate (Sum/Average/Minimum/Maximum/Count), Row number / rank (Row number, Rank, Dense rank; Start at; Number/Text), Value from another row (Lag/Lead, Rows away, If no such row: Null/Zero/Current), Difference from previous row, Moving average (window), Exponential smoothing (α), Custom expression (window SQL). Add a unique tie-breaker to Order by. Exact YAML keys: take them from the live catalog (Step 0) |
+| `geospatial` | Geospatial | `data` + reference input (Find nearest, Spatial match, Spatial join) | (capture from the live catalog) | `operation` + location (Latitude/Longitude or Geometry column) + distance mode (Projected / Spheroid) and units; needs compute with ST / H3 functions |
 | `markdown` | Note | (none) | (none) | `md: "<Markdown body>"`; optional `dimensions: {width, height}` |
-| `group` | Group | (visual only) | (visual only) | `config: {}`, `input: []`, plus `position: {x, y}` and `dimensions: {width, height}`. Children are not wired via the YAML; place child operator cells inside the bounding box visually. Verified — imports cleanly and renders as a labeled container. |
-| `prepare` | Prepare | `data` | `prepared_data` | `actions: [{type, column, ...}, ...]` — ordered list of typed actions: `formula` (arbitrary SQL expr), `cast` (type change), `replace_value` (value substitution), `fill_null` (the replacement value goes in the `with` key), `text_case` (lower/upper/title), `trim`, `regex_replace`, `extract` (regex capture), `parse_date`, `parse_json`, `multi_column_formula`, `rename_columns`. Each action mutates in sequence. **All calculations belong here** (not in Select). |
+| `group` | Group | (visual only) | (visual only) | `config: {}`, `input: []`, plus `position: {x, y}` and `dimensions: {width, height}`. Group cells are markdown-style (`---` front matter) with `id`, `template: group`, `name`, `position`, `dimensions`. Children declare membership with `parentId: <group_id>` in their own YAML (verified in 2026-11 exports). Verified — imports cleanly and renders as a labeled container. |
+| `prepare` | Prepare | `data` | `prepared_data` | **v3.0.0 (current)** action shape: `{type: formula, id: a_<random>, enabled: true, target: <column>, expression: <SQL expr>}` (string literals quoted, e.g. `expression: "'20261101'"`). Use `target`, not `column`, for formula actions. `actions: [{type, column, ...}, ...]` — ordered list of typed actions: `formula` (arbitrary SQL expr), `cast` (type change), `replace_value` (value substitution), `fill_null` (the replacement value goes in the `with` key), `text_case` (lower/upper/title), `trim`, `regex_replace`, `extract` (regex capture), `parse_date`, `parse_json`, `multi_column_formula`, `rename_columns`. Each action mutates in sequence. **All calculations belong here** (not in Select). |
 | `unique` | Unique | `data` | `unique_data` | `unique_by_all_columns: true` (full-row dedup) or `false` + `columns: [key_cols]` (subset dedup). Optional `sort_expressions` to control which row survives. |
 | `enter_data` | Enter Data | (none) | `data` | `data: "| col1 | col2 |\n| --- | --- |\n| val1 | val2 |"` — markdown-style inline table. Use for small lookup/constant tables. |
 | `visualization` | Visualization | `data` | `data` | `editorSpec: {type, xAxis, yAxis, ...}` — inline chart. Types: bar, line, area, scatter, pie, table, histogram, box, heatmap, combo, counter, funnel, etc. Aggregates internally — do NOT add a separate aggregate upstream. |
@@ -413,7 +420,18 @@ When an Alteryx tool's logic contains BOTH simple expressions AND complex operat
 | `source` (Microsoft 365) | Source — Microsoft 365 | (none) | `data` | Reads Excel / CSV from SharePoint / OneDrive through the workspace connector. Use for Alteryx SharePoint Input / OneDrive tools. |
 | *(pipeline parameters)* | Parameters | n/a | n/a | Pipeline-level parameters referenced from operators (e.g. `:param` in SQL, parameterized paths/table names). Map Alteryx Interface tools, Control/Action parameters and workflow constants here. See Step 4 Dynamic Table References. |
 
+> **Verified current templateVersions (scan of 36 workspace `.designer.ipynb` exports, 2026-11-13):** source 3.0.0, output 4.0.0, filter 3.0.0, join 4.0.0 (3.0.0 for split_join), prepare 3.0.0, transform/Select 3.0.0, aggregate 2.0.0, combine 2.0.0, python 2.0.0, sql 1.0.0, sort 1.0.0, limit 1.0.0, pivot 1.0.0, unique 1.0.0, visualization 1.0.0, notifications 1.0.0; markdown and group have no templateVersion. Inline custom operators are exported with `template: inline_udo_<uuid>` and `templateVersion: 1.0.0`. All cells also carry `checkpoint: {mode: auto}`; `codegenHash`, `previewCodeHash` and `updatedAt` are managed by Designer — do not hand-write them.
+>
 > The rows above are a snapshot. Exact config keys and port names for the newer operators (inline custom operator, guardrails, notifications, HTML, Drive / Microsoft 365 sources, parameters) must be taken from the live catalog at Step 0.
+
+### Verified headless templates and generator (Nov 2026)
+
+`designer_gen.py` + `designer_templates.json` in this folder build a `.designer.ipynb` from a JSON spec with the run() bodies **captured from UI-saved Designer files** (Nov 18, 2026): source 3.0.0, transform/Select 3.0.0, prepare 3.0.0, filter 3.0.0, join 4.0.0, aggregate 2.0.0, combine 2.0.0, sort 1.0.0, unique 1.0.0, output 4.0.0 (overwrite/append/merge, `result` port), sql 1.0.0, python 2.0.0, html 1.0.0, notifications 1.0.0, visualization 1.0.0, inline custom operators; plus the older verified pivot / limit / ai_function 1.0.0. All of them ran headless as a serverless job and reproduced an independent reference row for row (see `OtherPlatforms/informaticaToLakeflowDesigner/samples/06_*`). Not captured yet: **Multi-Row Formula, Geospatial, Guardrails, Enter Data** current versions: build those in the UI, or capture a UI-saved file first and add its body to `designer_templates.json` (`v2.bodies["<template>@<version>"]`).
+
+```bash
+python3 designer_gen.py spec.json MyWorkflow.designer.ipynb
+databricks workspace import /Users/<me>/MyWorkflow.designer.ipynb --file MyWorkflow.designer.ipynb --format AUTO
+```
 
 ### Reference files
 
@@ -559,7 +577,7 @@ AMP (Alteryx Multi-threaded Processing, internally "E2") is a runtime engine set
 |---|---|
 | Sample / First N / Last N, Select Records | Add an explicit `sort` upstream on a business key; tell the user the Alteryx result was itself non-deterministic under AMP unless sorted |
 | Unique (which duplicate is kept) | Set `sort_expressions` on the `unique` operator |
-| Multi-Row Formula, Running Total, Record ID, Tile | Use an explicit `ORDER BY` in the window function; ask the user for the intended order if the Alteryx workflow had no Sort |
+| Multi-Row Formula, Running Total, Record ID, Tile | Prefer the **Multi-Row Formula** operator (Order by is required there; add a unique tiebreaker column). For SQL fallbacks, use an explicit `ORDER BY` in the window function; ask the user for the intended order if the Alteryx workflow had no Sort |
 | Summarize First / Last / Concatenate | Sort upstream; for Concatenate use `array_join(array_sort(collect_list(x)), sep)` if order matters |
 | Union "Output Order" / Join output order | Ignore — only affects row order; add a final `sort` only if the user needs a stable file order |
 
@@ -623,14 +641,15 @@ The mapping is grouped by Alteryx's official tool categories so tools can be loc
 | Imputation (simple null fill with constant/other col) | `prepare` | `fill_null` action (replacement in `with`) or a `formula` with `COALESCE(col, fallback_col)`. **Prefer Prepare over SQL.** |
 | Imputation (fill with aggregate like median/mean) | `sql` | `COALESCE(col, AVG(col) OVER ())` — use SQL only when the fill value requires a window/aggregate calculation |
 | Multi-Field Formula | `prepare` (multi_column_formula) | Apply same expression to a list of columns |
-| Multi-Row Formula | `sql` | `LAG`/`LEAD` window functions |
+| Multi-Row Formula | `multi_row_formula` | Value from another row (`[Row-1:x]` = Lag 1, `[Row+1:x]` = Lead 1, If no such row = Null/Zero/Current), Difference, Custom expression for anything else. Alteryx Group By = Group by; the Alteryx row order needs an explicit Order by (add a Record ID first if the workflow relied on input order) |
 | Random % Sample | `sql` | `WHERE rand() < 0.1` (with seed if reproducibility needed) |
-| Record ID | `sql` | `ROW_NUMBER() OVER (ORDER BY ...)` |
+| Record ID | `multi_row_formula` | Row number / rank, mode Row number, Start at = Alteryx starting value, Output type Text when the Alteryx field was a string |
 | Sample / First N / Last N / Skip 1st N | `limit` or `sql` | First N → `limit`; Last N → `ROW_NUMBER` desc + filter |
-| Select | `transform` | Reorder, rename, drop, retype |
+| Select | `transform` (+ `prepare` cast) | Select 3.0: rename/drop/reorder via `edits`; retype in a Prepare `cast` action |
+| Dynamic Select | `transform` | Select 3.0 `dynamic`: keep/remove by type, name pattern or metadata formula |
 | Select Records | `sql` | Range-based: `WHERE rn BETWEEN a AND b` |
 | Sort | `sort` | One or more `column ASC|DESC`. Column names only — if Alteryx sorts on a derived value, add a Prepare formula first |
-| Tile | `sql` | `NTILE(n) OVER (...)` |
+| Tile | `multi_row_formula` | Custom expression `NTILE(n) OVER (PARTITION BY … ORDER BY …)` (Equal records); Smart/Manual tiles → `prepare` CASE on the value |
 | Unique | `unique` | Visual **Unique** operator: `unique_by_all_columns: true` for full-row dedup, or set `false` with `columns: [key_cols]` for subset dedup. Add `sort_expressions` to control which row is kept. Output port: `unique_data`. Only use SQL ROW_NUMBER for complex dedup with multiple window partitions. |
 
 ### 2.3 Join
@@ -640,7 +659,7 @@ The mapping is grouped by Alteryx's official tool categories so tools can be loc
 | Join → Union (J+L / J+R / J+L+R into the same Union) | `join` (left / right / full) | Outer-join idiom — collapse the pair into ONE join; see Step 1b |
 | Join | `join` | Designer Join now supports `split_join` mode with **three output ports**: `joined_data` (matched), `left_unmatched`, `right_unmatched` — this maps **directly** to Alteryx's L/J/R outputs. Also supports Inner / Left / Right / Full. Use `split_join` as default for Alteryx Join conversions. No need for LEFT ANTI/RIGHT ANTI SQL workarounds. |
 | Join Multiple | chain of `join` | Or one `sql` with multi-table FROM |
-| Append Fields (cross join) | `sql` | Designer Join has no cross-join — emit `SELECT * FROM left CROSS JOIN right`. |
+| Append Fields (cross join) | `join` | `cross_join: true`. Set `cross_join_max_rows` (default 16 rows per added table) and `cross_join_on_exceed` (error/warn/ignore) = Alteryx "Warn/Error if more than 16 records" |
 | Union | `combine` | `operator: UNION`, `quantifier: ALL` (= UNION ALL) or `DISTINCT` (= UNION DISTINCT) |
 | Set difference (Alteryx Join L-only output, in isolation) | `combine` | `operator: EXCEPT` (or `MINUS`). Designer's Combine also exposes `INTERSECT` — Alteryx has no native equivalent for either. |
 | Find Replace (small static mapping, 10 or fewer values) | `transform` | Use CASE WHEN: `CASE WHEN col = 'old1' THEN 'new1' ... ELSE col END AS col`. **Prefer Transform for small lookups.** |
@@ -672,7 +691,7 @@ The mapping is grouped by Alteryx's official tool categories so tools can be loc
 | Arrange | `python` | Reshape — typically `melt` then `pivot`; flag **REVIEW** |
 | Count Records | `aggregate` | Single `COUNT(*)` aggregation, no group_bys |
 | Cross Tab | `pivot` | **Rows → Columns** mode; pick pivot column + value/aggregation |
-| Running Total | `sql` | `SUM(col) OVER (PARTITION BY ... ORDER BY ...)` |
+| Running Total | `multi_row_formula` | Running aggregate Sum per Group by, ordered by the Alteryx record order (explicit Order by) |
 | Summarize (Sum/Avg/Count/CountDistinct/Min/Max/Median/Stddev/Variance/Percentile/First/Last/Concat) | `aggregate` | **ALWAYS use Aggregate** — all these functions are natively supported. Only fall back to `sql` when: (a) aggregation involves UNION ALL across multiple granularities, (b) uses COLLECT_LIST/SET (array output), or (c) needs window functions. |
 | Summarize with CountDistinct | `aggregate` | Use `COUNT_DISTINCT` fn — now natively supported by the visual Aggregate operator. No SQL needed. |
 | Summarize (First / Last) | `aggregate` | Use `FIRST` / `LAST` fn — now natively supported. Non-deterministic without upstream Sort. |
@@ -721,21 +740,20 @@ Predictive tools have no native VDP operator. Emit a `python` operator with the 
 
 ### 2.9 Spatial
 
-Spatial tools require Sedona (or H3) on the cluster. If unavailable, mark **MANUAL**.
+Use the **Geospatial** operator (Nov 2026). Compute must support the ST / H3 SQL functions. Python/Sedona only for what the operator doesn't cover.
 
 | Alteryx Tool | VDP Operator | Notes |
 |---|---|---|
-| Buffer | `python` (Sedona) | `ST_Buffer(geom, distance)` |
-| Distance | `python` (Sedona) | `ST_Distance(a, b)` |
-| Find Nearest | `python` (Sedona) | `ST_Distance` + `ROW_NUMBER` per point |
-| Generalize | `python` (Sedona) | `ST_Simplify` |
-| Make Grid | `python` (Sedona) | Generate fishnet via `ST_MakeBox2D` loop |
-| Poly-Build / Poly-Split | `python` (Sedona) | `ST_MakePolygon`, `ST_Split` |
-| Smooth | `python` (Sedona) | `ST_Smooth` if available; otherwise flag **MANUAL** |
-| Spatial Info | `python` (Sedona) | `ST_GeometryType`, `ST_NPoints`, `ST_Area` |
-| Spatial Match | `python` (Sedona) | `ST_Intersects` / `ST_Contains` join |
-| Spatial Process | `python` (Sedona) | `ST_Union`, `ST_Intersection`, `ST_Difference` |
-| Trade Area | `python` (Sedona) | `ST_Buffer` (radius) or `ST_ConvexHull` (drive-time → flag manual) |
+| Create Points | `prepare` | `ST_POINT(lon, lat)` formula, or pass Latitude/Longitude straight to Geospatial |
+| Distance | `geospatial` | Distance between points (same row); Projected or Spheroid; units m/km/mi/nmi |
+| Find Nearest | `geospatial` | Find nearest (reference input = Alteryx Universe) |
+| Make Grid | `geospatial` | Make grid = **H3** cells (hexagons, not the Alteryx square grid: say so) |
+| Poly-Build | `geospatial` | Make shape (ordered points per group, line or polygon) |
+| Poly-Split | `geospatial` | Split geometry (parts, rings, vertices) |
+| Spatial Match | `geospatial` | Spatial match (reference input = Universe); relationship = Alteryx match type |
+| Trade Area | `geospatial` | Trade area (fixed radius). Drive-time trade areas → **MANUAL** |
+| Spatial Process (combine) / Summarize spatial | `geospatial` | Spatial aggregations (union by group, area, length) |
+| Buffer / Generalize / Smooth / Spatial Info / Spatial Process (cut, intersect) | `prepare` (ST_ functions) | `ST_BUFFER`, `ST_SIMPLIFY`, `ST_AREA`, `ST_INTERSECTION`, `ST_DIFFERENCE`; `python` (Sedona) only if a function is missing |
 
 ### 2.10 Reporting
 

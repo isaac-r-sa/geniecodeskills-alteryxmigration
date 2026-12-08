@@ -1,0 +1,33 @@
+{
+  "type": "Filesystem",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "managed_hdfs",
+    "path": "campaign_control"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "campaign_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "country_iso",
+        "type": "string"
+      },
+      {
+        "name": "m_score",
+        "type": "int"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

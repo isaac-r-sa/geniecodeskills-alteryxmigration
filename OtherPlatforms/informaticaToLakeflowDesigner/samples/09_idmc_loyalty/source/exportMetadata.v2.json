@@ -1,0 +1,95 @@
+{
+  "exportVersion": "2",
+  "organizationId": "org-7a31c0de",
+  "exportedFrom": "IDMC (reconstructed, see LEARNINGS)",
+  "projects": [
+    {
+      "name": "LOYALTY_PROJ",
+      "folders": [
+        "Loyalty"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/connections/connections.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappingTasks/mt_load_events.MTT",
+      "type": "MTT"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappingTasks/mt_member_masked.MTT",
+      "type": "MTT"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappingTasks/mt_member_scd2.MTT",
+      "type": "MTT"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappingTasks/mt_member_summary.MTT",
+      "type": "MTT"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappingTasks/mt_points_earn.MTT",
+      "type": "MTT"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappingTasks/mt_points_expiry.MTT",
+      "type": "MTT"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappingTasks/mt_tier_requal.MTT",
+      "type": "MTT"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappings/m_LO_EVENTS_FLATTEN.DTEMPLATE/mapping.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappings/m_LO_MEMBER_MASKED.DTEMPLATE/mapping.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappings/m_LO_MEMBER_SCD2.DTEMPLATE/mapping.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappings/m_LO_MEMBER_SUMMARY.DTEMPLATE/mapping.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappings/m_LO_POINTS_EARN.DTEMPLATE/mapping.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappings/m_LO_POINTS_EXPIRY.DTEMPLATE/mapping.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mappings/m_LO_TIER_REQUAL.DTEMPLATE/mapping.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/mapplets/mplt_STD_MEMBER.DTEMPLATE/mapplet.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/runtimeEnvironments.json",
+      "type": "json"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/taskflows/stf_TIER_AND_SUMMARY.TASKFLOW.xml",
+      "type": "xml"
+    },
+    {
+      "path": "Explore/LOYALTY_PROJ/Loyalty/taskflows/tf_LO_LOYALTY_DAILY.TASKFLOW.xml",
+      "type": "xml"
+    }
+  ],
+  "exportOptions": {
+    "includeDependencies": true,
+    "includeConnections": "masked"
+  }
+}

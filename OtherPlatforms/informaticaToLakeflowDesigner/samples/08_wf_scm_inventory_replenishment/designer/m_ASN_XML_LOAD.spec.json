@@ -1,0 +1,273 @@
+{
+ "name": "m_ASN_XML_LOAD",
+ "readme": "## m_ASN_XML_LOAD (s_m_ASN_XML_LOAD, wklt_ASN_INGEST)\nSupplier ASN XML -> STG_ASN_LINE, rejects -> ASN_REJECT.",
+ "nodes": [
+  {
+   "id": "xml_raw",
+   "template": "sql",
+   "desc": "XML source: one ASN document per file (wholetext)",
+   "config": {
+    "query": "SELECT _metadata.file_name AS asn_file_name, value AS xml_doc FROM read_files('/Volumes/daphnedemos_catalog/mig_cx_infa_02/raw/src/asn/*.xml', format => 'text', wholetext => true)"
+   },
+   "inputs": []
+  },
+  {
+   "id": "xml_parse",
+   "template": "sql",
+   "desc": "XML Parser: from_xml with the Header and Lines schema",
+   "config": {
+    "query": "SELECT asn_file_name, from_xml(xml_doc, 'Header STRUCT<AsnNo: STRING, SupplierCode: STRING, LocCode: STRING, ShipDate: STRING, ShipTs: STRING, ReceiptTs: STRING>, Lines STRUCT<Line: ARRAY<STRUCT<Sku: STRING, Qty: STRING, UnitCode: STRING>>>', map('ignoreSurroundingSpaces', 'false')) AS x FROM xml_raw"
+   },
+   "inputs": [
+    "xml_raw"
+   ]
+  },
+  {
+   "id": "xml_lines",
+   "template": "sql",
+   "desc": "One row per Line (document order = posexplode position)",
+   "config": {
+    "query": "SELECT x.Header.AsnNo AS asn_no_txt, x.Header.SupplierCode AS supplier_txt, x.Header.LocCode AS loc_txt, x.Header.ShipDate AS ship_date_txt, x.Header.ShipTs AS ship_ts_txt, x.Header.ReceiptTs AS receipt_ts_txt, p.pos + 1 AS line_no, p.col.Sku AS sku_raw, p.col.Qty AS qty_raw, p.col.UnitCode AS unit_raw FROM xml_parse LATERAL VIEW posexplode(x.Lines.Line) p AS pos, col"
+   },
+   "inputs": [
+    "xml_parse"
+   ]
+  },
+  {
+   "id": "exp_header_line",
+   "template": "prepare",
+   "desc": "EXP_ASN_HEADER + EXP_ASN_LINE_CHECK: trim, upper, LPAD, three date formats, REPLACECHR, IS_NUMBER, reject reason",
+   "inputs": [
+    "xml_lines"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_0",
+      "enabled": true,
+      "target": "asn_no",
+      "expression": "TRIM(asn_no_txt)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_1",
+      "enabled": true,
+      "target": "supplier_code",
+      "expression": "UPPER(TRIM(supplier_txt))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_2",
+      "enabled": true,
+      "target": "loc_code",
+      "expression": "LPAD(TRIM(loc_txt), 4, '0')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_3",
+      "enabled": true,
+      "target": "ship_date",
+      "expression": "COALESCE(TRY_TO_DATE(TRIM(ship_date_txt), 'yyyy-MM-dd'), TRY_TO_DATE(TRIM(ship_date_txt), 'dd/MM/yyyy'), TRY_TO_DATE(TRIM(ship_date_txt), 'yyyyMMdd'))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_4",
+      "enabled": true,
+      "target": "ship_ts",
+      "expression": "TRY_TO_TIMESTAMP(ship_ts_txt, 'yyyy-MM-dd HH:mm:ss')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_5",
+      "enabled": true,
+      "target": "receipt_ts",
+      "expression": "TRY_TO_TIMESTAMP(receipt_ts_txt, 'yyyy-MM-dd HH:mm:ss')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_6",
+      "enabled": true,
+      "target": "sku_key",
+      "expression": "UPPER(REPLACE(TRIM(sku_raw), '_', '-'))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_7",
+      "enabled": true,
+      "target": "qty_num",
+      "expression": "TRY_CAST(TRIM(qty_raw) AS DOUBLE)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_8",
+      "enabled": true,
+      "target": "qty",
+      "expression": "CAST(TRY_CAST(TRIM(qty_raw) AS DOUBLE) AS INT)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_9",
+      "enabled": true,
+      "target": "unit_code",
+      "expression": "CASE WHEN TRIM(unit_raw) = '' OR unit_raw IS NULL THEN 'EA' ELSE UPPER(TRIM(unit_raw)) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_header_line_10",
+      "enabled": true,
+      "target": "reject_reason",
+      "expression": "CASE WHEN ship_date IS NULL THEN 'BAD_SHIP_DATE' WHEN NOT (sku_key RLIKE '^SKU-[0-9]{5}$') THEN 'BAD_SKU' WHEN qty_num IS NULL OR qty_num <= 0 OR qty_num <> FLOOR(qty_num) THEN 'BAD_QTY' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_valid_asn",
+   "template": "filter",
+   "desc": "Update Strategy DD_INSERT / DD_REJECT as a filter; excluded = rejected rows (forwarded)",
+   "inputs": [
+    "exp_header_line"
+   ],
+   "config": {
+    "condition": "reject_reason IS NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "reject_reason IS NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_stg_asn_line",
+   "template": "transform",
+   "desc": "TGT STG_ASN_LINE column map",
+   "inputs": [
+    "flt_valid_asn"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "asn_no"
+     },
+     {
+      "column": "line_no"
+     },
+     {
+      "column": "supplier_code"
+     },
+     {
+      "column": "loc_code"
+     },
+     {
+      "column": "ship_date"
+     },
+     {
+      "column": "ship_ts"
+     },
+     {
+      "column": "receipt_ts"
+     },
+     {
+      "column": "sku_key"
+     },
+     {
+      "column": "qty"
+     },
+     {
+      "column": "unit_code"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_stg_asn_line",
+   "template": "output",
+   "desc": "STG_ASN_LINE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "stg_asn_line",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_stg_asn_line"
+   ]
+  },
+  {
+   "id": "sel_asn_reject",
+   "template": "transform",
+   "desc": "TGT ASN_REJECT column map",
+   "inputs": [
+    {
+     "node": "flt_valid_asn",
+     "output_port": "excluded_data"
+    }
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "asn_no",
+      "alias": "asn_no"
+     },
+     {
+      "column": "line_no"
+     },
+     {
+      "column": "sku_raw",
+      "alias": "sku_raw"
+     },
+     {
+      "column": "qty_raw",
+      "alias": "qty_raw"
+     },
+     {
+      "column": "ship_date_txt",
+      "alias": "ship_date_raw"
+     },
+     {
+      "column": "reject_reason"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_asn_reject",
+   "template": "output",
+   "desc": "ASN_REJECT (forwarded rejects)",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "asn_reject",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_asn_reject"
+   ]
+  },
+  {
+   "id": "py_task_value",
+   "template": "python",
+   "desc": "Control task: publish TgtSuccessRows for the Decision (dec_ASN_VOLUME).",
+   "inputs": [
+    "tgt_stg_asn_line"
+   ],
+   "config": {
+    "code": "n = result.count()\ndbutils.jobs.taskValues.set(key='tgt_success_rows', value=int(n))\nprint('tgt_success_rows', n)"
+   }
+  }
+ ]
+}

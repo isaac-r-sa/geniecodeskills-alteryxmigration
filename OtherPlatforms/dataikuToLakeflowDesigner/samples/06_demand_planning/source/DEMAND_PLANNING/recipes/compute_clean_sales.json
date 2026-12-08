@@ -1,0 +1,41 @@
+{
+  "type": "shaker",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sales_raw",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sales_clean",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  },
+  "partitioning": {
+    "dimensions": [
+      {
+        "name": "day",
+        "type": "time",
+        "timeUnit": "DAY"
+      }
+    ],
+    "files": []
+  }
+}

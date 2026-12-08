@@ -1,0 +1,898 @@
+{
+ "name": "m_FIN_FACT_GL_BALANCE",
+ "readme": "## m_FIN_FACT_GL_BALANCE (REUSABLE session: wklt_FACTS of wf_FIN_GL_MONTH_CLOSE and wf_FIN_GL_REOPEN)\nLookups (company Report Error, account type with group fallback), mapplet MPLT_FX_TRIANGULATE (nested MPLT_FX_TO_EUR, flattened), sorted Aggregator with pass-through, running YTD, overlapping Router with DEFAULT reject.",
+ "nodes": [
+  {
+   "id": "src_stg_journal",
+   "template": "source",
+   "desc": "SQ_STG_JOURNAL (mapping: no filter; session override: COST_CENTER <> 'UNASSIGNED')",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.stg_gl_journal_line"
+    }
+   }
+  },
+  {
+   "id": "flt_session_override",
+   "template": "filter",
+   "desc": "Session SQL override COST_CENTER <> 'UNASSIGNED'",
+   "inputs": [
+    "src_stg_journal"
+   ],
+   "config": {
+    "condition": "cost_center <> 'UNASSIGNED'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "cost_center <> 'UNASSIGNED'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "src_company",
+   "template": "source",
+   "desc": "LKP_COMPANY_MASTER source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.dim_company"
+    }
+   }
+  },
+  {
+   "id": "lkp_company",
+   "template": "join",
+   "desc": "LKP_COMPANY_MASTER (Report Error on multiple match: dim_company is unique, see validation)",
+   "inputs": [
+    "flt_session_override",
+    "src_company"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "company_code",
+        "right": "company_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "company_code",
+        "alias": "cmp_code"
+       },
+       {
+        "column": "company_name",
+        "alias": "company_name"
+       },
+       {
+        "column": "local_ccy",
+        "alias": "local_ccy"
+       },
+       {
+        "column": "bank_iban",
+        "alias": "bank_iban"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_dim_current_type",
+   "template": "source",
+   "desc": "LKP_ACCOUNT_TYPE source (current rows)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.dim_account"
+    }
+   }
+  },
+  {
+   "id": "flt_dim_type_current",
+   "template": "filter",
+   "desc": "CURRENT_FLAG = 'Y'",
+   "inputs": [
+    "src_dim_current_type"
+   ],
+   "config": {
+    "condition": "current_flag = 'Y'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "current_flag = 'Y'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "lkp_account_type",
+   "template": "join",
+   "desc": "LKP_ACCOUNT_TYPE (account key)",
+   "inputs": [
+    "lkp_company",
+    "flt_dim_type_current"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "account_code",
+        "right": "account_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "account_code",
+        "alias": "acct_code_c"
+       },
+       {
+        "column": "account_type",
+        "alias": "acct_type_c"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_group_code",
+   "template": "prepare",
+   "desc": "group code for the fallback lookup",
+   "inputs": [
+    "lkp_account_type"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_group_code_0",
+      "enabled": true,
+      "target": "group_code",
+      "expression": "CONCAT(SUBSTRING(account_code, 1, 2), '000000')"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_dim_group",
+   "template": "source",
+   "desc": "LKP_GROUP_TYPE_FALLBACK source (current)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.dim_account"
+    }
+   }
+  },
+  {
+   "id": "flt_dim_group_current",
+   "template": "filter",
+   "desc": "CURRENT_FLAG = 'Y'",
+   "inputs": [
+    "src_dim_group"
+   ],
+   "config": {
+    "condition": "current_flag = 'Y'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "current_flag = 'Y'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "lkp_group_type",
+   "template": "join",
+   "desc": "LKP_GROUP_TYPE_FALLBACK (group level, used when the account is gone from the current dimension)",
+   "inputs": [
+    "exp_group_code",
+    "flt_dim_group_current"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "group_code",
+        "right": "account_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "account_code",
+        "alias": "grp_code_c"
+       },
+       {
+        "column": "account_type",
+        "alias": "grp_type_c"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_account_type",
+   "template": "prepare",
+   "desc": "EXP_ACCOUNT_TYPE_FALLBACK: exact -> group -> UNKNOWN",
+   "inputs": [
+    "lkp_group_type"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_account_type_0",
+      "enabled": true,
+      "target": "account_type",
+      "expression": "COALESCE(acct_type_c, grp_type_c, 'UNKNOWN')"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_fx_usd_exact",
+   "template": "source",
+   "desc": "MPLT_FX_TO_EUR (nested) rate source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_fx_rates"
+    }
+   }
+  },
+  {
+   "id": "mplt_fx_to_eur_usd",
+   "template": "filter",
+   "desc": "mplt_fx_to_eur_usd: currency = USD",
+   "inputs": [
+    "src_fx_usd_exact"
+   ],
+   "config": {
+    "condition": "currency = 'USD'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "currency = 'USD'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "mplt_fx_exact_join",
+   "template": "join",
+   "desc": "mplt_fx_to_eur: rate on POST_DATE",
+   "inputs": [
+    "exp_account_type",
+    "mplt_fx_to_eur_usd"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "post_date",
+        "right": "rate_date"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "rate_date",
+        "alias": "rate_date_u"
+       },
+       {
+        "column": "currency",
+        "alias": "currency_u"
+       },
+       {
+        "column": "rate_to_eur",
+        "alias": "rate_usd_exact"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "mplt_prior_month",
+   "template": "prepare",
+   "desc": "mplt_fx_to_eur: prior month end fallback key",
+   "inputs": [
+    "mplt_fx_exact_join"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_mplt_prior_month_0",
+      "enabled": true,
+      "target": "prior_month_end",
+      "expression": "LAST_DAY(ADD_MONTHS(post_date, -1))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_fx_usd_prior",
+   "template": "source",
+   "desc": "MPLT_FX_TO_EUR (nested) prior-month source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_fx_rates"
+    }
+   }
+  },
+  {
+   "id": "mplt_fx_to_eur_usd_p",
+   "template": "filter",
+   "desc": "currency = USD",
+   "inputs": [
+    "src_fx_usd_prior"
+   ],
+   "config": {
+    "condition": "currency = 'USD'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "currency = 'USD'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "mplt_fx_prior_join",
+   "template": "join",
+   "desc": "mplt_fx_to_eur: prior month end",
+   "inputs": [
+    "mplt_prior_month",
+    "mplt_fx_to_eur_usd_p"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "prior_month_end",
+        "right": "rate_date"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "rate_date",
+        "alias": "rate_date_up"
+       },
+       {
+        "column": "currency",
+        "alias": "currency_up"
+       },
+       {
+        "column": "rate_to_eur",
+        "alias": "rate_usd_prior"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "mplt_triangulate",
+   "template": "prepare",
+   "desc": "MPLT_FX_TRIANGULATE: amount_grp = ROUND(amount_eur / rate(USD->EUR), 2)",
+   "inputs": [
+    "mplt_fx_prior_join"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_mplt_triangulate_0",
+      "enabled": true,
+      "target": "rate_usd_eur",
+      "expression": "COALESCE(rate_usd_exact, rate_usd_prior)"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_triangulate_1",
+      "enabled": true,
+      "target": "amount_grp",
+      "expression": "ROUND(amount_eur / COALESCE(rate_usd_exact, rate_usd_prior), 2)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "srt_balance_keys",
+   "template": "sort",
+   "desc": "SRT_BALANCE_KEYS: sorted input (company, account, period, doc, cost centre)",
+   "inputs": [
+    "mplt_triangulate"
+   ],
+   "config": {
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "company_code",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "account_code",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "fiscal_period",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "doc_no",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "cost_center",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "agg_balance_period",
+   "template": "aggregate",
+   "desc": "AGG_BALANCE_PERIOD: sorted, SUM + pass-through last row (max doc_no, cost_center)",
+   "inputs": [
+    "srt_balance_keys"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "company_code",
+      "type": "expr"
+     },
+     {
+      "expr": "company_name",
+      "type": "expr"
+     },
+     {
+      "expr": "account_code",
+      "type": "expr"
+     },
+     {
+      "expr": "account_type",
+      "type": "expr"
+     },
+     {
+      "expr": "fiscal_period",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "amount_grp",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "period_amount_usd"
+     },
+     {
+      "columnExpr": {
+       "expr": "doc_no",
+       "type": "expr"
+      },
+      "fn": "COUNT",
+      "alias": "doc_count"
+     },
+     {
+      "columnExpr": {
+       "expr": "named_struct('doc_no', doc_no, 'cc', cost_center)",
+       "type": "expr"
+      },
+      "fn": "MAX",
+      "alias": "last_row"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_last_row",
+   "template": "prepare",
+   "desc": "pass-through port = last row of the group",
+   "inputs": [
+    "agg_balance_period"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_last_row_0",
+      "enabled": true,
+      "target": "cost_center_last",
+      "expression": "last_row.cc"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_ytd_running",
+   "template": "sql",
+   "desc": "EXP_YTD_RUNNING: running YTD per company+account+year (variable ports in Informatica, window in Designer)",
+   "config": {
+    "query": "SELECT company_code, company_name, account_code, account_type, fiscal_period, cost_center_last, doc_count, period_amount_usd,\n                  ROUND(SUM(period_amount_usd) OVER (PARTITION BY company_code, account_code, SUBSTRING(fiscal_period, 1, 4)\n                                                     ORDER BY fiscal_period ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 2) AS ytd_amount_usd\n             FROM exp_last_row"
+   },
+   "inputs": [
+    "exp_last_row"
+   ]
+  },
+  {
+   "id": "rtr_main",
+   "template": "filter",
+   "desc": "RTR_FACT_BALANCE group MAIN",
+   "inputs": [
+    "exp_ytd_running"
+   ],
+   "config": {
+    "condition": "account_type <> 'UNKNOWN'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "account_type <> 'UNKNOWN'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "rtr_watch",
+   "template": "filter",
+   "desc": "RTR_FACT_BALANCE group WATCH (overlapping)",
+   "inputs": [
+    "exp_ytd_running"
+   ],
+   "config": {
+    "condition": "ABS(ytd_amount_usd) >= 500000",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "ABS(ytd_amount_usd) >= 500000"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "rtr_default_gate",
+   "template": "filter",
+   "desc": "RTR_FACT_BALANCE DEFAULT",
+   "inputs": [
+    "exp_ytd_running"
+   ],
+   "config": {
+    "condition": "account_type <> 'UNKNOWN' OR ABS(ytd_amount_usd) >= 500000",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "account_type <> 'UNKNOWN' OR ABS(ytd_amount_usd) >= 500000"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_fact",
+   "template": "transform",
+   "desc": "FACT_GL_BALANCE columns",
+   "inputs": [
+    "rtr_main"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "company_name"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "account_type"
+     },
+     {
+      "column": "fiscal_period"
+     },
+     {
+      "column": "cost_center_last"
+     },
+     {
+      "column": "doc_count"
+     },
+     {
+      "column": "period_amount_usd"
+     },
+     {
+      "column": "ytd_amount_usd"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_fact",
+   "template": "output",
+   "desc": "FACT_GL_BALANCE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "fact_gl_balance",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_fact"
+   ]
+  },
+  {
+   "id": "sel_watch",
+   "template": "transform",
+   "desc": "GL_BALANCE_WATCH columns",
+   "inputs": [
+    "rtr_watch"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "company_name"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "account_type"
+     },
+     {
+      "column": "fiscal_period"
+     },
+     {
+      "column": "cost_center_last"
+     },
+     {
+      "column": "doc_count"
+     },
+     {
+      "column": "period_amount_usd"
+     },
+     {
+      "column": "ytd_amount_usd"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_watch",
+   "template": "output",
+   "desc": "GL_BALANCE_WATCH",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "gl_balance_watch",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_watch"
+   ]
+  },
+  {
+   "id": "sel_rej",
+   "template": "transform",
+   "desc": "REJ_GL_BALANCE columns",
+   "inputs": [
+    {
+     "node": "rtr_default_gate",
+     "output_port": "excluded_data"
+    }
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "company_name"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "account_type"
+     },
+     {
+      "column": "fiscal_period"
+     },
+     {
+      "column": "cost_center_last"
+     },
+     {
+      "column": "doc_count"
+     },
+     {
+      "column": "period_amount_usd"
+     },
+     {
+      "column": "ytd_amount_usd"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_rej",
+   "template": "output",
+   "desc": "REJ_GL_BALANCE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "rej_gl_balance",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_rej"
+   ]
+  }
+ ]
+}

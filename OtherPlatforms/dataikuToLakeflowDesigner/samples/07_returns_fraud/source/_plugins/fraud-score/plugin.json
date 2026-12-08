@@ -1,0 +1,19 @@
+{
+  "id": "fraud-score",
+  "version": "0.3.1",
+  "label": "Fraud score",
+  "description": "Customer fraud score from return frequency, value and store spread",
+  "recipes": [
+    {
+      "id": "score",
+      "label": "Fraud score",
+      "kind": "PYTHON",
+      "inputRoles": [
+        "input"
+      ],
+      "outputRoles": [
+        "output"
+      ]
+    }
+  ]
+}

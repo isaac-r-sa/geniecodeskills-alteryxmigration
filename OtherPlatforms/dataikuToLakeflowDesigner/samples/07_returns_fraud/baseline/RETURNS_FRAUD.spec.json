@@ -1,0 +1,994 @@
+{
+ "name": "RETURNS_FRAUD",
+ "readme": "# RETURNS_FRAUD (BASELINE, skill as it is today)\nConverted with dataikuToLakeflowDesigner/SKILL.md + the v1 designer_gen.py, no fixes.\nNOT produced (MANUAL per skill): plugin recipe fraud-score (customer_scored, fraud_cases, fraud_low_risk_sample),\nsplit CENTILE (depends on the plugin), R recipe weekly_return_rate, GeoPointCreator (store_point), scenarios.\nEmulated by hand: UserAgentParser, GeoIP (CASE on UA / first octet).\n",
+ "nodes": [
+  {
+   "id": "src_stores",
+   "template": "source",
+   "desc": "DSS dataset stores (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_stores"
+    }
+   }
+  },
+  {
+   "id": "src_customers_raw",
+   "template": "source",
+   "desc": "DSS dataset customers_raw (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_customers_raw"
+    }
+   }
+  },
+  {
+   "id": "src_purchases",
+   "template": "source",
+   "desc": "DSS dataset purchases (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_purchases"
+    }
+   }
+  },
+  {
+   "id": "src_returns_online_raw",
+   "template": "source",
+   "desc": "DSS dataset returns_online_raw (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_returns_online_raw"
+    }
+   }
+  },
+  {
+   "id": "src_returns_instore",
+   "template": "source",
+   "desc": "DSS dataset returns_instore (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_returns_instore"
+    }
+   }
+  },
+  {
+   "id": "src_returns_marketplace_raw",
+   "template": "source",
+   "desc": "DSS dataset returns_marketplace_raw (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_returns_marketplace_raw"
+    }
+   }
+  },
+  {
+   "id": "src_returns_legacy_raw",
+   "template": "source",
+   "desc": "DSS dataset returns_legacy_raw (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_returns_legacy_raw"
+    }
+   }
+  },
+  {
+   "id": "src_watchlist_raw",
+   "template": "source",
+   "desc": "DSS dataset watchlist_raw (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_watchlist_raw"
+    }
+   }
+  },
+  {
+   "id": "src_reason_codes",
+   "template": "source",
+   "desc": "DSS dataset reason_codes (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_reason_codes"
+    }
+   }
+  },
+  {
+   "id": "src_store_regions",
+   "template": "source",
+   "desc": "DSS dataset store_regions (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_store_regions"
+    }
+   }
+  },
+  {
+   "id": "src_channel_policy",
+   "template": "source",
+   "desc": "DSS dataset channel_policy (synthetic UC copy)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_02.src_channel_policy"
+    }
+   }
+  },
+  {
+   "id": "stores_prep",
+   "template": "transform",
+   "desc": "Prepare: TRIM, FillEmpty city. GeoPointCreator dropped (no downstream use; MANUAL)",
+   "config": {
+    "expressions": [
+     "store_id",
+     "TRIM(store_name) AS store_name",
+     "address",
+     "CASE WHEN TRIM(city) IS NULL OR TRIM(city) = '' THEN 'UNKNOWN' ELSE TRIM(city) END AS city",
+     "postcode",
+     "store_status",
+     "TRY_CAST(NULLIF(TRIM(lat), '') AS DOUBLE) AS lat",
+     "TRY_CAST(NULLIF(TRIM(lon), '') AS DOUBLE) AS lon"
+    ]
+   },
+   "inputs": [
+    "src_stores"
+   ]
+  },
+  {
+   "id": "customers_prep",
+   "template": "transform",
+   "desc": "Prepare: mass TRIM (PATTERN), case, FillEmpty, GREL last token",
+   "config": {
+    "expressions": [
+     "customer_id",
+     "TRIM(full_name) AS full_name",
+     "TRIM(address) AS address",
+     "LOWER(email) AS email",
+     "CASE WHEN UPPER(TRIM(segment)) IS NULL OR UPPER(TRIM(segment)) = '' THEN 'UNKNOWN' ELSE UPPER(TRIM(segment)) END AS segment",
+     "UPPER(TRIM(country)) AS country",
+     "REGEXP_EXTRACT(TRIM(full_name), '([^ ]*)$', 1) AS last_name"
+    ]
+   },
+   "inputs": [
+    "src_customers_raw"
+   ]
+  },
+  {
+   "id": "customers_dedup",
+   "template": "sql",
+   "desc": "Distinct on customer_id (dirty duplicates are identical after clean)",
+   "config": {
+    "query": "SELECT DISTINCT customer_id, full_name, address, email, segment, country, last_name FROM customers_prep"
+   },
+   "inputs": [
+    "customers_prep"
+   ]
+  },
+  {
+   "id": "sync_purchases",
+   "template": "transform",
+   "desc": "Sync casts",
+   "config": {
+    "expressions": [
+     "purchase_id",
+     "customer_id",
+     "store_id",
+     "CAST(purchase_ts AS TIMESTAMP) AS purchase_ts",
+     "TRY_CAST(NULLIF(amount, '') AS DECIMAL(12,2)) AS amount",
+     "currency"
+    ]
+   },
+   "inputs": [
+    "src_purchases"
+   ]
+  },
+  {
+   "id": "eur_only",
+   "template": "filter",
+   "desc": "Join pre-filter currency = EUR",
+   "config": {
+    "condition": "currency = 'EUR'"
+   },
+   "inputs": [
+    "sync_purchases"
+   ]
+  },
+  {
+   "id": "purchase_store",
+   "template": "join",
+   "desc": "Join INNER purchases x stores",
+   "config": {
+    "join_type": "inner",
+    "join_conditions": "left.store_id = right.store_id",
+    "expressions": [
+     "left.purchase_id AS purchase_id",
+     "left.customer_id AS customer_id",
+     "left.store_id AS purchase_store_id",
+     "right.lat AS store_lat",
+     "right.lon AS store_lon"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "eur_only",
+     "input_port": "left"
+    },
+    {
+     "node": "stores_prep",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "on_flat",
+   "template": "transform",
+   "desc": "JSONFlattener (from_json struct)",
+   "config": {
+    "expressions": [
+     "return_id",
+     "purchase_id",
+     "customer_name",
+     "ship_address AS customer_address",
+     "CAST(return_ts AS TIMESTAMP) AS return_ts",
+     "client_ip",
+     "user_agent",
+     "TRY_CAST(return_lat AS DOUBLE) AS return_lat",
+     "TRY_CAST(return_lon AS DOUBLE) AS return_lon",
+     "from_json(return_payload, 'struct<reason:struct<code:string,detail:string>,reasons:array<string>,refund:struct<amount:string,restock_fee:string>>') AS pl"
+    ]
+   },
+   "inputs": [
+    "src_returns_online_raw"
+   ]
+  },
+  {
+   "id": "on_enrich",
+   "template": "transform",
+   "desc": "NumericalCombinator, UserAgentParser+GeoIP (emulated: MANUAL), GeoDistance (haversine), CustomPython row rule -> CASE",
+   "config": {
+    "expressions": [
+     "return_id",
+     "purchase_id",
+     "customer_name",
+     "customer_address",
+     "return_ts",
+     "return_lat",
+     "return_lon",
+     "pl.reasons AS pl_reasons",
+     "pl.reason.code AS pl_reason_code",
+     "CAST(pl.refund.amount AS DOUBLE) - CAST(pl.refund.restock_fee AS DOUBLE) AS refund_amount",
+     "CASE WHEN user_agent LIKE '%Edg/%' THEN 'Edge' WHEN user_agent LIKE '%iPhone%' THEN 'Mobile Safari' WHEN user_agent LIKE '%Android%' THEN 'Chrome Mobile' WHEN user_agent LIKE '%Chrome%' THEN 'Chrome' WHEN user_agent LIKE '%Firefox%' THEN 'Firefox' ELSE 'Safari' END AS device_family",
+     "CASE WHEN SUBSTRING_INDEX(client_ip, '.', 1) = '85' THEN 'DE' WHEN SUBSTRING_INDEX(client_ip, '.', 1) = '91' THEN 'HU' WHEN SUBSTRING_INDEX(client_ip, '.', 1) = '176' THEN 'AT' WHEN SUBSTRING_INDEX(client_ip, '.', 1) = '2' THEN 'GB' WHEN SUBSTRING_INDEX(client_ip, '.', 1) = '46' THEN 'SE' END AS ip_country",
+     "ROUND(2 * 6371.0088 * ASIN(SQRT(POW(SIN(RADIANS(return_lat - 50.1109) / 2), 2) + COS(RADIANS(50.1109)) * COS(RADIANS(return_lat)) * POW(SIN(RADIANS(return_lon - 8.6821) / 2), 2))), 3) AS hub_distance_km",
+     "CASE WHEN return_lat IS NOT NULL THEN 'GEO' ELSE 'NO_GEO' END AS geo_class"
+    ]
+   },
+   "inputs": [
+    "on_flat"
+   ]
+  },
+  {
+   "id": "on_dummy",
+   "template": "transform",
+   "desc": "Unfold dummy column -> CASE",
+   "config": {
+    "expressions": [
+     "*",
+     "CASE WHEN pl_reason_code = 'R03' THEN 1 ELSE 0 END AS pl_reason_code_R03"
+    ]
+   },
+   "inputs": [
+    "on_enrich"
+   ]
+  },
+  {
+   "id": "fold_online",
+   "template": "sql",
+   "desc": "ArrayFolder -> sql LATERAL VIEW POSEXPLODE (per skill table)",
+   "config": {
+    "query": "SELECT t.return_id, t.purchase_id, t.customer_name, t.customer_address, t.return_ts, t.refund_amount, r.reason_code, r.reason_pos + 1 AS reason_item, t.return_lat, t.return_lon, t.device_family, t.ip_country, t.pl_reason_code_R03, t.hub_distance_km, t.geo_class, 'online' AS return_source FROM on_dummy t LATERAL VIEW POSEXPLODE(t.pl_reasons) r AS reason_pos, reason_code"
+   },
+   "inputs": [
+    "on_dummy"
+   ]
+  },
+  {
+   "id": "sync_instore",
+   "template": "transform",
+   "desc": "Sync casts",
+   "config": {
+    "expressions": [
+     "return_id",
+     "purchase_id",
+     "store_id",
+     "customer_name",
+     "customer_address",
+     "CAST(return_ts AS TIMESTAMP) AS return_ts",
+     "TRY_CAST(NULLIF(refund_amount, '') AS DECIMAL(12,2)) AS refund_amount",
+     "reason_code",
+     "TRY_CAST(NULLIF(return_lat, '') AS DOUBLE) AS return_lat",
+     "TRY_CAST(NULLIF(return_lon, '') AS DOUBLE) AS return_lon"
+    ]
+   },
+   "inputs": [
+    "src_returns_instore"
+   ]
+  },
+  {
+   "id": "mp_prep",
+   "template": "transform",
+   "desc": "FillEmpty reason R99, renamers, DateParser (cast)",
+   "config": {
+    "expressions": [
+     "return_id",
+     "purchase_id",
+     "buyer_name AS customer_name",
+     "buyer_address AS customer_address",
+     "CASE WHEN reason_code IS NULL OR TRIM(reason_code) = '' THEN 'R99' ELSE TRIM(reason_code) END AS reason_code",
+     "CAST(return_date AS TIMESTAMP) AS return_ts",
+     "TRY_CAST(NULLIF(refund_amount, '') AS DECIMAL(12,2)) AS refund_amount"
+    ]
+   },
+   "inputs": [
+    "src_returns_marketplace_raw"
+   ]
+  },
+  {
+   "id": "lg_prep",
+   "template": "transform",
+   "desc": "DateParser dd.MM.yyyy, renamers",
+   "config": {
+    "expressions": [
+     "ret_no AS return_id",
+     "purchase_id",
+     "store_id",
+     "cust_nm AS customer_name",
+     "cust_addr AS customer_address",
+     "TRY_TO_TIMESTAMP(ret_dt, 'dd.MM.yyyy') AS return_ts",
+     "TRY_CAST(NULLIF(amt, '') AS DECIMAL(12,2)) AS refund_amount",
+     "rsn AS reason_code"
+    ]
+   },
+   "inputs": [
+    "src_returns_legacy_raw"
+   ]
+  },
+  {
+   "id": "lg_valid",
+   "template": "filter",
+   "desc": "RemoveRowsOnEmpty return_ts",
+   "config": {
+    "condition": "return_ts IS NOT NULL"
+   },
+   "inputs": [
+    "lg_prep"
+   ]
+  },
+  {
+   "id": "al_online",
+   "template": "transform",
+   "desc": "Align to union of schemas: missing columns -> NULL (online)",
+   "config": {
+    "expressions": [
+     "CAST(return_id AS STRING) AS return_id",
+     "'online' AS return_source",
+     "CAST(purchase_id AS STRING) AS purchase_id",
+     "CAST(customer_name AS STRING) AS customer_name",
+     "CAST(customer_address AS STRING) AS customer_address",
+     "CAST(return_ts AS TIMESTAMP) AS return_ts",
+     "CAST(refund_amount AS DECIMAL(12,2)) AS refund_amount",
+     "CAST(reason_code AS STRING) AS reason_code",
+     "CAST(reason_item AS INT) AS reason_item",
+     "CAST(NULL AS STRING) AS store_id",
+     "CAST(return_lat AS DOUBLE) AS return_lat",
+     "CAST(return_lon AS DOUBLE) AS return_lon",
+     "CAST(device_family AS STRING) AS device_family",
+     "CAST(ip_country AS STRING) AS ip_country",
+     "CAST(pl_reason_code_R03 AS INT) AS pl_reason_code_R03",
+     "CAST(hub_distance_km AS DOUBLE) AS hub_distance_km",
+     "CAST(geo_class AS STRING) AS geo_class"
+    ]
+   },
+   "inputs": [
+    "fold_online"
+   ]
+  },
+  {
+   "id": "al_instore",
+   "template": "transform",
+   "desc": "Align to union of schemas: missing columns -> NULL (instore)",
+   "config": {
+    "expressions": [
+     "CAST(return_id AS STRING) AS return_id",
+     "'instore' AS return_source",
+     "CAST(purchase_id AS STRING) AS purchase_id",
+     "CAST(customer_name AS STRING) AS customer_name",
+     "CAST(customer_address AS STRING) AS customer_address",
+     "CAST(return_ts AS TIMESTAMP) AS return_ts",
+     "CAST(refund_amount AS DECIMAL(12,2)) AS refund_amount",
+     "CAST(reason_code AS STRING) AS reason_code",
+     "CAST(NULL AS INT) AS reason_item",
+     "CAST(store_id AS STRING) AS store_id",
+     "CAST(return_lat AS DOUBLE) AS return_lat",
+     "CAST(return_lon AS DOUBLE) AS return_lon",
+     "CAST(NULL AS STRING) AS device_family",
+     "CAST(NULL AS STRING) AS ip_country",
+     "CAST(NULL AS INT) AS pl_reason_code_R03",
+     "CAST(NULL AS DOUBLE) AS hub_distance_km",
+     "CAST(NULL AS STRING) AS geo_class"
+    ]
+   },
+   "inputs": [
+    "sync_instore"
+   ]
+  },
+  {
+   "id": "al_marketplace",
+   "template": "transform",
+   "desc": "Align to union of schemas: missing columns -> NULL (marketplace)",
+   "config": {
+    "expressions": [
+     "CAST(return_id AS STRING) AS return_id",
+     "'marketplace' AS return_source",
+     "CAST(purchase_id AS STRING) AS purchase_id",
+     "CAST(customer_name AS STRING) AS customer_name",
+     "CAST(customer_address AS STRING) AS customer_address",
+     "CAST(return_ts AS TIMESTAMP) AS return_ts",
+     "CAST(refund_amount AS DECIMAL(12,2)) AS refund_amount",
+     "CAST(reason_code AS STRING) AS reason_code",
+     "CAST(NULL AS INT) AS reason_item",
+     "CAST(NULL AS STRING) AS store_id",
+     "CAST(NULL AS DOUBLE) AS return_lat",
+     "CAST(NULL AS DOUBLE) AS return_lon",
+     "CAST(NULL AS STRING) AS device_family",
+     "CAST(NULL AS STRING) AS ip_country",
+     "CAST(NULL AS INT) AS pl_reason_code_R03",
+     "CAST(NULL AS DOUBLE) AS hub_distance_km",
+     "CAST(NULL AS STRING) AS geo_class"
+    ]
+   },
+   "inputs": [
+    "mp_prep"
+   ]
+  },
+  {
+   "id": "al_legacy",
+   "template": "transform",
+   "desc": "Align to union of schemas: missing columns -> NULL (legacy)",
+   "config": {
+    "expressions": [
+     "CAST(return_id AS STRING) AS return_id",
+     "'legacy' AS return_source",
+     "CAST(purchase_id AS STRING) AS purchase_id",
+     "CAST(customer_name AS STRING) AS customer_name",
+     "CAST(customer_address AS STRING) AS customer_address",
+     "CAST(return_ts AS TIMESTAMP) AS return_ts",
+     "CAST(refund_amount AS DECIMAL(12,2)) AS refund_amount",
+     "CAST(reason_code AS STRING) AS reason_code",
+     "CAST(NULL AS INT) AS reason_item",
+     "CAST(store_id AS STRING) AS store_id",
+     "CAST(NULL AS DOUBLE) AS return_lat",
+     "CAST(NULL AS DOUBLE) AS return_lon",
+     "CAST(NULL AS STRING) AS device_family",
+     "CAST(NULL AS STRING) AS ip_country",
+     "CAST(NULL AS INT) AS pl_reason_code_R03",
+     "CAST(NULL AS DOUBLE) AS hub_distance_km",
+     "CAST(NULL AS STRING) AS geo_class"
+    ]
+   },
+   "inputs": [
+    "lg_valid"
+   ]
+  },
+  {
+   "id": "u_1",
+   "template": "combine",
+   "desc": "Stack input 1+2 (combine = by position, aligned)",
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL"
+   },
+   "inputs": [
+    {
+     "node": "al_online",
+     "input_port": "data_0"
+    },
+    {
+     "node": "al_instore",
+     "input_port": "data_1"
+    }
+   ]
+  },
+  {
+   "id": "u_2",
+   "template": "combine",
+   "desc": "Stack +3",
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL"
+   },
+   "inputs": [
+    {
+     "node": "u_1",
+     "input_port": "data_0"
+    },
+    {
+     "node": "al_marketplace",
+     "input_port": "data_1"
+    }
+   ]
+  },
+  {
+   "id": "returns_stacked",
+   "template": "combine",
+   "desc": "Stack +4 (4 inputs as a chain of 3 combines)",
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL"
+   },
+   "inputs": [
+    {
+     "node": "u_2",
+     "input_port": "data_0"
+    },
+    {
+     "node": "al_legacy",
+     "input_port": "data_1"
+    }
+   ]
+  },
+  {
+   "id": "fuzzy_watchlist",
+   "template": "sql",
+   "desc": "Fuzzy join -> sql LEVENSHTEIN (normalised, best match, tie watch_id)",
+   "config": {
+    "query": "WITH r AS (SELECT *, ROW_NUMBER() OVER (ORDER BY return_source, return_id, reason_item) AS rid, TRIM(REGEXP_REPLACE(REGEXP_REPLACE(TRANSLATE(LOWER(customer_name), '\u00f6\u00e4\u00fc\u00df\u00e9\u00e8\u00ea\u00eb\u00e1\u00e0\u00e2\u00ed\u00ec\u00ee\u00f3\u00f2\u00f4\u00fa\u00f9\u00fb\u00e7\u00f1\u00f8\u00e6', 'oauseeeeaaaiiiooouuucnoa'), '[^a-z0-9 ]', ''), ' +', ' ')) AS nn, TRIM(REGEXP_REPLACE(REGEXP_REPLACE(TRANSLATE(LOWER(customer_address), '\u00f6\u00e4\u00fc\u00df\u00e9\u00e8\u00ea\u00eb\u00e1\u00e0\u00e2\u00ed\u00ec\u00ee\u00f3\u00f2\u00f4\u00fa\u00f9\u00fb\u00e7\u00f1\u00f8\u00e6', 'oauseeeeaaaiiiooouuucnoa'), '[^a-z0-9 ]', ''), ' +', ' ')) AS na FROM returns_stacked), w AS (SELECT watch_id, risk_flag, TRIM(REGEXP_REPLACE(REGEXP_REPLACE(TRANSLATE(LOWER(name), '\u00f6\u00e4\u00fc\u00df\u00e9\u00e8\u00ea\u00eb\u00e1\u00e0\u00e2\u00ed\u00ec\u00ee\u00f3\u00f2\u00f4\u00fa\u00f9\u00fb\u00e7\u00f1\u00f8\u00e6', 'oauseeeeaaaiiiooouuucnoa'), '[^a-z0-9 ]', ''), ' +', ' ')) AS wn, TRIM(REGEXP_REPLACE(REGEXP_REPLACE(TRANSLATE(LOWER(address), '\u00f6\u00e4\u00fc\u00df\u00e9\u00e8\u00ea\u00eb\u00e1\u00e0\u00e2\u00ed\u00ec\u00ee\u00f3\u00f2\u00f4\u00fa\u00f9\u00fb\u00e7\u00f1\u00f8\u00e6', 'oauseeeeaaaiiiooouuucnoa'), '[^a-z0-9 ]', ''), ' +', ' ')) AS wa FROM src_watchlist_raw), c AS (SELECT r.rid, w.watch_id, w.risk_flag, LEVENSHTEIN(r.nn, w.wn) / GREATEST(LENGTH(r.nn), LENGTH(w.wn)) AS name_d, LEVENSHTEIN(r.na, w.wa) / GREATEST(LENGTH(r.na), LENGTH(w.wa)) AS addr_d FROM r CROSS JOIN w), best AS (SELECT rid, watch_id, risk_flag, ROW_NUMBER() OVER (PARTITION BY rid ORDER BY name_d + addr_d, watch_id) AS rn FROM c WHERE name_d <= 0.15 AND addr_d <= 0.25) SELECT r.* EXCEPT (rid, nn, na), b.watch_id, b.risk_flag AS watch_risk FROM r LEFT JOIN best b ON b.rid = r.rid AND b.rn = 1"
+   },
+   "inputs": [
+    "returns_stacked",
+    "src_watchlist_raw"
+   ]
+  },
+  {
+   "id": "returns_geo",
+   "template": "sql",
+   "desc": "Geo join (LEFT on purchase, haversine, radius flag from raw distance) + flags + round",
+   "config": {
+    "query": "SELECT * EXCEPT (raw_km) , CASE WHEN raw_km IS NULL OR raw_km > 5 THEN 'N' ELSE 'Y' END AS within_5km, ROUND(raw_km, 3) AS store_distance_km FROM (SELECT f.*, p.purchase_store_id, p.customer_id, CASE WHEN f.return_lat IS NULL OR f.return_lon IS NULL OR p.store_lat IS NULL OR p.store_lon IS NULL THEN NULL ELSE 2 * 6371.0088 * ASIN(SQRT(POW(SIN(RADIANS(p.store_lat - f.return_lat) / 2), 2) + COS(RADIANS(f.return_lat)) * COS(RADIANS(p.store_lat)) * POW(SIN(RADIANS(p.store_lon - f.return_lon) / 2), 2))) END AS raw_km, CASE WHEN f.watch_id IS NULL THEN 'N' ELSE 'Y' END AS fuzzy_hit FROM fuzzy_watchlist f LEFT JOIN purchase_store p ON p.purchase_id = f.purchase_id) x"
+   },
+   "inputs": [
+    "fuzzy_watchlist",
+    "purchase_store"
+   ]
+  },
+  {
+   "id": "reason_codes_dedup",
+   "template": "sql",
+   "desc": "Group with last/first ordered by effective_from -> sql MAX_BY/MIN_BY",
+   "config": {
+    "query": "SELECT code, MAX_BY(description, effective_from) AS description_last, MIN_BY(category, effective_from) AS category_first, COUNT(*) AS count FROM src_reason_codes GROUP BY code"
+   },
+   "inputs": [
+    "src_reason_codes"
+   ]
+  },
+  {
+   "id": "join_reason",
+   "template": "join",
+   "desc": "Join 1/3: INNER reason (drops unknown RX7)",
+   "config": {
+    "join_type": "inner",
+    "join_conditions": "left.reason_code = right.code",
+    "expressions": [
+     "left.*",
+     "right.description_last AS reason_text"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "returns_geo",
+     "input_port": "left"
+    },
+    {
+     "node": "reason_codes_dedup",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "join_cust",
+   "template": "join",
+   "desc": "Join 2/3: LEFT customer, CONTAINS -> INSTR",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "left.customer_id = right.customer_id AND INSTR(LOWER(left.customer_name), LOWER(right.last_name)) > 0",
+    "expressions": [
+     "left.*",
+     "right.segment AS cust_segment"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "join_reason",
+     "input_port": "left"
+    },
+    {
+     "node": "customers_dedup",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "join_region",
+   "template": "join",
+   "desc": "Join 3/3: RIGHT store_regions",
+   "config": {
+    "join_type": "right",
+    "join_conditions": "left.purchase_store_id = right.store_id",
+    "expressions": [
+     "left.*",
+     "right.region AS store_region"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "join_cust",
+     "input_port": "left"
+    },
+    {
+     "node": "src_store_regions",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "enrich_pf",
+   "template": "filter",
+   "desc": "postFilter return_id not null",
+   "config": {
+    "condition": "return_id IS NOT NULL"
+   },
+   "inputs": [
+    "join_region"
+   ]
+  },
+  {
+   "id": "join_policy",
+   "template": "join",
+   "desc": "Join FULL channel policy WITHIN_RANGE -> BETWEEN",
+   "config": {
+    "join_type": "full",
+    "join_conditions": "left.return_source = right.channel AND CAST(left.return_ts AS DATE) BETWEEN CAST(right.valid_from AS DATE) AND CAST(right.valid_to AS DATE)",
+    "expressions": [
+     "left.*",
+     "CAST(right.max_days_to_return AS INT) AS policy_max_days"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "enrich_pf",
+     "input_port": "left"
+    },
+    {
+     "node": "src_channel_policy",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "policy_pf",
+   "template": "filter",
+   "desc": "postFilter",
+   "config": {
+    "condition": "return_id IS NOT NULL"
+   },
+   "inputs": [
+    "join_policy"
+   ]
+  },
+  {
+   "id": "prep_scored",
+   "template": "transform",
+   "desc": "Binner, GREL date/event ordering",
+   "config": {
+    "expressions": [
+     "*",
+     "CASE WHEN refund_amount < 50 THEN 'LOW' WHEN refund_amount < 200 THEN 'MID' WHEN refund_amount >= 200 THEN 'HIGH' END AS refund_band",
+     "CAST(return_ts AS DATE) AS return_day",
+     "UNIX_TIMESTAMP(return_ts) * 100 + COALESCE(reason_item, 0) AS event_seq"
+    ]
+   },
+   "inputs": [
+    "policy_pf"
+   ]
+  },
+  {
+   "id": "win_velocity",
+   "template": "sql",
+   "desc": "Window value-range frame 30 days (attempt: RANGE INTERVAL) + rank",
+   "config": {
+    "query": "SELECT *, COUNT(*) OVER w AS returns_30d, SUM(refund_amount) OVER w AS refund_30d, RANK() OVER (PARTITION BY customer_id ORDER BY return_day) AS rank_day FROM prep_scored WINDOW w AS (PARTITION BY customer_id ORDER BY return_day RANGE BETWEEN INTERVAL 30 DAYS PRECEDING AND CURRENT ROW)"
+   },
+   "inputs": [
+    "prep_scored"
+   ]
+  },
+  {
+   "id": "win_sequence",
+   "template": "sql",
+   "desc": "Window lag/lead",
+   "config": {
+    "query": "SELECT *, LAG(return_day, 1) OVER (PARTITION BY customer_id ORDER BY event_seq) AS prev_return_day, LEAD(return_day, 1) OVER (PARTITION BY customer_id ORDER BY event_seq) AS next_return_day FROM win_velocity"
+   },
+   "inputs": [
+    "win_velocity"
+   ]
+  },
+  {
+   "id": "split_remote",
+   "template": "filter",
+   "desc": "Split VALUES -> output 0",
+   "config": {
+    "condition": "return_source IN ('online', 'marketplace')"
+   },
+   "inputs": [
+    "win_sequence"
+   ]
+  },
+  {
+   "id": "split_store",
+   "template": "filter",
+   "desc": "Split VALUES -> output 1",
+   "config": {
+    "condition": "return_source = 'instore'"
+   },
+   "inputs": [
+    "win_sequence"
+   ]
+  },
+  {
+   "id": "returns_quarantine_f",
+   "template": "filter",
+   "desc": "Split default + missing -> output 2",
+   "config": {
+    "condition": "NOT (COALESCE(return_source, '') IN ('online', 'marketplace', 'instore'))"
+   },
+   "inputs": [
+    "win_sequence"
+   ]
+  },
+  {
+   "id": "remote_tag",
+   "template": "transform",
+   "desc": "origin column",
+   "config": {
+    "expressions": [
+     "*",
+     "'remote' AS split_branch"
+    ]
+   },
+   "inputs": [
+    "split_remote"
+   ]
+  },
+  {
+   "id": "store_tag",
+   "template": "transform",
+   "desc": "origin column",
+   "config": {
+    "expressions": [
+     "*",
+     "'store' AS split_branch"
+    ]
+   },
+   "inputs": [
+    "split_store"
+   ]
+  },
+  {
+   "id": "returns_scored",
+   "template": "combine",
+   "desc": "Stack split branches 0+1",
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL"
+   },
+   "inputs": [
+    {
+     "node": "remote_tag",
+     "input_port": "data_0"
+    },
+    {
+     "node": "store_tag",
+     "input_port": "data_1"
+    }
+   ]
+  },
+  {
+   "id": "customer_return_profile",
+   "template": "sql",
+   "desc": "Group: pre-filter, first/last ordered, concat distinct sorted, custom SQL agg -> sql",
+   "config": {
+    "query": "SELECT customer_id, COUNT(*) AS count, SUM(refund_amount) AS refund_amount_sum, AVG(refund_amount) AS refund_amount_avg, MAX(refund_amount) AS refund_amount_max, COUNT(DISTINCT purchase_store_id) AS purchase_store_id_distinct, ARRAY_JOIN(SORT_ARRAY(COLLECT_SET(reason_code)), '|') AS reason_code_concat, MIN_BY(purchase_store_id, event_seq) AS purchase_store_id_first, MAX_BY(reason_code, event_seq) AS reason_code_last, SUM(CASE WHEN refund_amount >= 300 THEN 1 ELSE 0 END) AS high_value_returns, AVG(store_distance_km) AS store_distance_km_avg FROM returns_scored WHERE refund_amount > 0 GROUP BY customer_id"
+   },
+   "inputs": [
+    "returns_scored"
+   ]
+  },
+  {
+   "id": "alerts_f",
+   "template": "filter",
+   "desc": "pandas alerts -> filter",
+   "config": {
+    "condition": "refund_amount >= 300 AND (fuzzy_hit = 'Y' OR within_5km = 'N')"
+   },
+   "inputs": [
+    "returns_scored"
+   ]
+  },
+  {
+   "id": "fraud_alerts_sel",
+   "template": "transform",
+   "desc": "column selection",
+   "config": {
+    "expressions": [
+     "return_id",
+     "reason_item",
+     "purchase_id",
+     "customer_id",
+     "refund_amount",
+     "watch_id",
+     "store_distance_km",
+     "within_5km",
+     "fuzzy_hit"
+    ]
+   },
+   "inputs": [
+    "alerts_f"
+   ]
+  },
+  {
+   "id": "store_risk_summary",
+   "template": "sql",
+   "desc": "pandas summary -> sql",
+   "config": {
+    "query": "SELECT purchase_store_id AS store_id, COUNT(DISTINCT return_id) AS returns_n, COUNT(DISTINCT CASE WHEN refund_amount >= 300 AND (fuzzy_hit = 'Y' OR within_5km = 'N') THEN return_id END) AS alerts_n FROM returns_scored GROUP BY purchase_store_id"
+   },
+   "inputs": [
+    "returns_scored"
+   ]
+  },
+  {
+   "id": "store_return_kpis",
+   "template": "python",
+   "desc": "PySpark recipe -> python (already Spark)",
+   "config": {
+    "code": "from pyspark.sql import functions as F\ndf = data[0]\nresult = (df.groupBy('purchase_store_id')\n           .agg(F.countDistinct('return_id').alias('returns_n'),\n                F.sum('refund_amount').cast('decimal(14,2)').alias('refund_total'),\n                F.countDistinct(F.when(F.col('within_5km') == 'Y', F.col('return_id'))).alias('within_5km_n'))\n           .withColumnRenamed('purchase_store_id', 'store_id'))"
+   },
+   "inputs": [
+    "returns_scored"
+   ]
+  },
+  {
+   "id": "env_config",
+   "template": "python",
+   "desc": "Project variables -> env_config (1-row DataFrame)",
+   "config": {
+    "code": "result = spark.createDataFrame([('2025-05-01', '2025-12-31')], ['analysis_start', 'analysis_end'])"
+   }
+  },
+  {
+   "id": "tmp_returns_distinct",
+   "template": "sql",
+   "desc": "SQL script: CREATE TEMP TABLE ... DISTINCT ON -> ROW_NUMBER",
+   "config": {
+    "query": "SELECT return_id, purchase_store_id, return_day, reason_text FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY return_id ORDER BY reason_item ASC NULLS LAST) AS rn FROM returns_scored r) t WHERE rn = 1"
+   },
+   "inputs": [
+    "returns_scored"
+   ]
+  },
+  {
+   "id": "fraud_daily_panel",
+   "template": "sql",
+   "desc": "generate_series -> SEQUENCE + EXPLODE, FILTER -> COUNT(DISTINCT CASE), ILIKE kept",
+   "config": {
+    "query": "SELECT g.store_id, g.d AS panel_date, COUNT(DISTINCT r.return_id) AS returns_n, COUNT(DISTINCT CASE WHEN r.reason_text ILIKE '%damag%' THEN r.return_id END) AS damaged_n FROM (SELECT s.store_id, d FROM stores_prep s CROSS JOIN env_config e LATERAL VIEW EXPLODE(SEQUENCE(CAST(e.analysis_start AS DATE), CAST(e.analysis_end AS DATE), INTERVAL 1 DAY)) x AS d) g LEFT JOIN tmp_returns_distinct r ON r.purchase_store_id = g.store_id AND r.return_day = g.d GROUP BY g.store_id, g.d"
+   },
+   "inputs": [
+    "stores_prep",
+    "tmp_returns_distinct",
+    "env_config"
+   ]
+  },
+  {
+   "id": "out_returns_scored",
+   "template": "output",
+   "desc": "target returns_scored",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_02",
+    "table_name": "returns_scored"
+   },
+   "inputs": [
+    "returns_scored"
+   ]
+  },
+  {
+   "id": "out_returns_quarantine",
+   "template": "output",
+   "desc": "target returns_quarantine",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_02",
+    "table_name": "returns_quarantine"
+   },
+   "inputs": [
+    "returns_quarantine_f"
+   ]
+  },
+  {
+   "id": "out_customer_return_profile",
+   "template": "output",
+   "desc": "target customer_return_profile",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_02",
+    "table_name": "customer_return_profile"
+   },
+   "inputs": [
+    "customer_return_profile"
+   ]
+  },
+  {
+   "id": "out_fraud_alerts",
+   "template": "output",
+   "desc": "target fraud_alerts",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_02",
+    "table_name": "fraud_alerts"
+   },
+   "inputs": [
+    "fraud_alerts_sel"
+   ]
+  },
+  {
+   "id": "out_store_risk_summary",
+   "template": "output",
+   "desc": "target store_risk_summary",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_02",
+    "table_name": "store_risk_summary"
+   },
+   "inputs": [
+    "store_risk_summary"
+   ]
+  },
+  {
+   "id": "out_store_return_kpis",
+   "template": "output",
+   "desc": "target store_return_kpis",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_02",
+    "table_name": "store_return_kpis"
+   },
+   "inputs": [
+    "store_return_kpis"
+   ]
+  },
+  {
+   "id": "out_fraud_daily_panel",
+   "template": "output",
+   "desc": "target fraud_daily_panel",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_02",
+    "table_name": "fraud_daily_panel"
+   },
+   "inputs": [
+    "fraud_daily_panel"
+   ]
+  }
+ ]
+}

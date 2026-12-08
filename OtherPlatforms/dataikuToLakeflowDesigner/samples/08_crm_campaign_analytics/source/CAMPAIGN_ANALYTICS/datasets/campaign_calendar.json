@@ -1,0 +1,45 @@
+{
+  "type": "Inline",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "editable": true,
+    "rows": [
+      [
+        "CMP_SPRING26",
+        "2026-03-01",
+        "2026-04-30"
+      ],
+      [
+        "CMP_SUMMER26",
+        "2026-06-01",
+        "2026-07-31"
+      ],
+      [
+        "CMP_LOYALTY_X",
+        "2026-09-01",
+        "2026-10-31"
+      ]
+    ]
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "campaign_id",
+        "type": "string"
+      },
+      {
+        "name": "campaign_start",
+        "type": "date"
+      },
+      {
+        "name": "campaign_end",
+        "type": "date"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "variables"
+  ]
+}

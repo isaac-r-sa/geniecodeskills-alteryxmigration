@@ -1,0 +1,279 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "steps": [
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "customer_id"
+        ],
+        "mode": "TRIM"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "customer_id"
+        ],
+        "mode": "TO_UPPER"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "first_name"
+        ],
+        "mode": "TRIM"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FillEmptyWithValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "first_name"
+        ],
+        "value": ""
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "country"
+        ],
+        "mode": "TRIM"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FillEmptyWithValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "country"
+        ],
+        "value": "XX"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FindReplace",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "country"
+        ],
+        "output": "country_iso",
+        "matching": "FULL_STRING",
+        "normalization": "LOWERCASE",
+        "stopAfterFirstMatch": true,
+        "mapping": [
+          {
+            "from": "Germany",
+            "to": "DE"
+          },
+          {
+            "from": "Deutschland",
+            "to": "DE"
+          },
+          {
+            "from": "Austria",
+            "to": "AT"
+          },
+          {
+            "from": "Österreich",
+            "to": "AT"
+          }
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "country_iso"
+        ],
+        "mode": "TO_UPPER"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "DateParser",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "signup_date"
+        ],
+        "formats": [
+          "yyyy-MM-dd",
+          "dd.MM.yyyy"
+        ],
+        "outputFormat": "yyyy-MM-dd",
+        "toDate": true
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "loyalty_tier"
+        ],
+        "mode": "TRIM"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FillEmptyWithValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "loyalty_tier"
+        ],
+        "value": "STANDARD"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "StringTransformer",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "loyalty_tier"
+        ],
+        "mode": "TO_UPPER"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "outputColumn": "tier_rank",
+        "expression": "if(val(\"loyalty_tier\")==\"PLATINUM\", 4, if(val(\"loyalty_tier\")==\"GOLD\", 3, if(val(\"loyalty_tier\")==\"SILVER\", 2, 1)))"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "outputColumn": "display_name",
+        "expression": "if(isBlank(val(\"first_name\")), \"Guest\", val(\"first_name\")) + \" - \" + val(\"customer_id\")"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "outputColumn": "tenure_days",
+        "expression": "diff(asDate(\"${as_of_date}\"), val(\"signup_date\"), \"days\")"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "outputColumn": "signup_year",
+        "expression": "datePart(val(\"signup_date\"), \"year\")"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "RemoveRowsOnEmpty",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "customer_id"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnsSelector",
+      "params": {
+        "mode": "REMOVE",
+        "appliesTo": "COLUMNS",
+        "columns": [
+          "email",
+          "source_system"
+        ]
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

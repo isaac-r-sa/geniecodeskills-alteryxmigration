@@ -1,0 +1,43 @@
+{
+  "windows": [
+    {
+      "prefix": "",
+      "enablePartitioning": true,
+      "partitioningColumns": [
+        "customer_id"
+      ],
+      "enableOrdering": true,
+      "orders": [
+        {
+          "column": "txn_date",
+          "desc": false
+        },
+        {
+          "column": "txn_id",
+          "desc": false
+        }
+      ],
+      "rowNumber": true,
+      "rank": false,
+      "denseRank": false
+    }
+  ],
+  "values": [
+    {
+      "column": "amount_eur",
+      "agg": "SUM",
+      "frame": "ROWS_UNBOUNDED_PRECEDING",
+      "prefix": "amount_eur_running"
+    },
+    {
+      "column": "txn_date",
+      "agg": "LAG_DIFF",
+      "lag": 1,
+      "unit": "days",
+      "prefix": "txn_date_lagdiff"
+    }
+  ],
+  "postFilter": {
+    "enabled": false
+  }
+}

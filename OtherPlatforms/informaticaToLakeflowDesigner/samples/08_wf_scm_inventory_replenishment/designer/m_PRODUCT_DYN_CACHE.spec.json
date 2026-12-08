@@ -1,0 +1,318 @@
+{
+ "name": "m_PRODUCT_DYN_CACHE",
+ "readme": "## m_PRODUCT_DYN_CACHE (s_m_PRODUCT_DYN_CACHE)\nProduct feed, dynamic lookup cache, Router, DIM_PRODUCT merge.",
+ "nodes": [
+  {
+   "id": "src_product_feed",
+   "template": "source",
+   "desc": "SRC_PRODUCT_FEED (flat file, header)",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_infa_02/raw/src/product_feed.csv",
+     "format": "csv",
+     "header": true,
+     "inferSchema": false
+    }
+   }
+  },
+  {
+   "id": "exp_normalize",
+   "template": "prepare",
+   "desc": "EXP_NORMALIZE: trim/upper keys, default brand, cost ROUND 2, status DECODE, reject reason",
+   "inputs": [
+    "src_product_feed"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_0",
+      "enabled": true,
+      "target": "o_product_key",
+      "expression": "UPPER(TRIM(sku_raw))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_1",
+      "enabled": true,
+      "target": "o_product_name",
+      "expression": "TRIM(product_name_raw)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_2",
+      "enabled": true,
+      "target": "o_category",
+      "expression": "UPPER(TRIM(category_raw))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_3",
+      "enabled": true,
+      "target": "o_brand",
+      "expression": "CASE WHEN brand_raw IS NULL OR TRIM(brand_raw) = '' THEN 'UNBRANDED' ELSE UPPER(TRIM(brand_raw)) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_4",
+      "enabled": true,
+      "target": "o_unit_cost",
+      "expression": "ROUND(TRY_CAST(TRIM(unit_cost_raw) AS DECIMAL(12,4)), 2)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_5",
+      "enabled": true,
+      "target": "o_upc",
+      "expression": "TRIM(upc_raw)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_6",
+      "enabled": true,
+      "target": "o_status",
+      "expression": "CASE UPPER(TRIM(status_raw)) WHEN 'ACTIVE' THEN 'ACTIVE' WHEN 'DISC' THEN 'DISCONTINUED' WHEN 'SUSPENDED' THEN 'SUSPENDED' ELSE 'UNKNOWN' END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_7",
+      "enabled": true,
+      "target": "o_feed_seq",
+      "expression": "CAST(feed_seq AS INT)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_normalize_8",
+      "enabled": true,
+      "target": "reject_reason",
+      "expression": "CASE WHEN NOT (UPPER(TRIM(sku_raw)) RLIKE '^SKU-[0-9]{5}$') THEN 'BAD_SKU' WHEN NOT (TRIM(upc_raw) RLIKE '^[0-9]{12,13}$') THEN 'BAD_UPC' WHEN TRY_CAST(TRIM(unit_cost_raw) AS DECIMAL(12,4)) IS NULL OR TRY_CAST(TRIM(unit_cost_raw) AS DECIMAL(12,4)) < 0 THEN 'BAD_COST' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_valid_product",
+   "template": "filter",
+   "desc": "Invalid rows -> excluded (DIM_PRODUCT_REJECT)",
+   "inputs": [
+    "exp_normalize"
+   ],
+   "config": {
+    "condition": "reject_reason IS NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "reject_reason IS NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "src_dim_product_lkp",
+   "template": "source",
+   "desc": "LKP_DIM_PRODUCT (lookup on the target table)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.dim_product"
+    }
+   }
+  },
+  {
+   "id": "sql_dyn_cache",
+   "template": "sql",
+   "desc": "Dynamic lookup cache replayed in feed order: the cache at row i is the target row (seed, seq 0) or the previous valid row of the same key. NewLookupRow 1 insert, 2 update, 0 no change",
+   "config": {
+    "query": "WITH seed AS (\n  SELECT product_key AS k, 0 AS seq, 1 AS is_seed, CAST(NULL AS INT) AS feed_seq,\n         sha2(concat_ws('|', product_name, category, brand, CAST(unit_cost AS DECIMAL(10,2)), upc, status), 256) AS h\n  FROM src_dim_product_lkp),\nfeed AS (\n  SELECT o_product_key AS k, o_feed_seq AS seq, 0 AS is_seed, o_feed_seq AS feed_seq,\n         sha2(concat_ws('|', o_product_name, o_category, o_brand, CAST(o_unit_cost AS DECIMAL(10,2)), o_upc, o_status), 256) AS h\n  FROM flt_valid_product),\nst AS (SELECT * FROM seed UNION ALL SELECT * FROM feed),\nev AS (SELECT k, seq, is_seed, feed_seq, h, LAG(h) OVER (PARTITION BY k ORDER BY seq) AS prev_h FROM st)\nSELECT f.*, CASE WHEN ev.prev_h IS NULL THEN 1 WHEN ev.prev_h <> ev.h THEN 2 ELSE 0 END AS new_lookup_row\nFROM ev JOIN flt_valid_product f ON f.o_feed_seq = ev.feed_seq\nWHERE ev.is_seed = 0"
+   },
+   "inputs": [
+    "flt_valid_product",
+    "src_dim_product_lkp"
+   ]
+  },
+  {
+   "id": "rtr_changes",
+   "template": "filter",
+   "desc": "Router: INSERT / UPDATE groups (new_lookup_row <> 0); NOCHANGE rows are the DEFAULT group (dropped)",
+   "inputs": [
+    "sql_dyn_cache"
+   ],
+   "config": {
+    "condition": "new_lookup_row <> 0",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "new_lookup_row <> 0"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "uq_last_applied",
+   "template": "unique",
+   "desc": "One row per key: the last applied (insert/update) feed row, so MERGE sees unique keys",
+   "inputs": [
+    "rtr_changes"
+   ],
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "o_product_key"
+    ],
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "o_feed_seq",
+       "type": "expr"
+      },
+      "sortBy": "DESC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_dim_product",
+   "template": "transform",
+   "desc": "TGT DIM_PRODUCT column map (last_feed_seq = feed row)",
+   "inputs": [
+    "uq_last_applied"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "o_product_key",
+      "alias": "product_key"
+     },
+     {
+      "column": "o_product_name",
+      "alias": "product_name"
+     },
+     {
+      "column": "o_category",
+      "alias": "category"
+     },
+     {
+      "column": "o_brand",
+      "alias": "brand"
+     },
+     {
+      "column": "o_unit_cost",
+      "alias": "unit_cost"
+     },
+     {
+      "column": "o_upc",
+      "alias": "upc"
+     },
+     {
+      "column": "o_status",
+      "alias": "status"
+     },
+     {
+      "column": "o_feed_seq",
+      "alias": "last_feed_seq"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_dim_product",
+   "template": "output",
+   "desc": "DIM_PRODUCT, Update else Insert",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "dim_product",
+    "write_mode": "merge",
+    "merge_keys": [
+     "product_key"
+    ]
+   },
+   "inputs": [
+    "sel_dim_product"
+   ]
+  },
+  {
+   "id": "sel_product_reject",
+   "template": "transform",
+   "desc": "TGT DIM_PRODUCT_REJECT column map",
+   "inputs": [
+    {
+     "node": "flt_valid_product",
+     "output_port": "excluded_data"
+    }
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "o_feed_seq",
+      "alias": "feed_seq"
+     },
+     {
+      "column": "sku_raw",
+      "alias": "sku_raw"
+     },
+     {
+      "column": "product_name_raw",
+      "alias": "product_name_raw"
+     },
+     {
+      "column": "category_raw",
+      "alias": "category_raw"
+     },
+     {
+      "column": "brand_raw",
+      "alias": "brand_raw"
+     },
+     {
+      "column": "unit_cost_raw",
+      "alias": "unit_cost_raw"
+     },
+     {
+      "column": "upc_raw",
+      "alias": "upc_raw"
+     },
+     {
+      "column": "status_raw",
+      "alias": "status_raw"
+     },
+     {
+      "column": "reject_reason"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_dim_product_reject",
+   "template": "output",
+   "desc": "DIM_PRODUCT_REJECT",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "dim_product_reject",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_product_reject"
+   ]
+  }
+ ]
+}

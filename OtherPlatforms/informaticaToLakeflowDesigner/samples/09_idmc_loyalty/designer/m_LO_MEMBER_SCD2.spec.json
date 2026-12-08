@@ -1,0 +1,387 @@
+{
+ "name": "m_LO_MEMBER_SCD2",
+ "readme": "## m_LO_MEMBER_SCD2 (fixed)\nIDMC mapping m_LO_MEMBER_SCD2. See LEARNINGS.md.",
+ "nodes": [
+  {
+   "id": "src_MEMBERS",
+   "template": "source",
+   "desc": "src_members",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.src_members"
+    }
+   }
+  },
+  {
+   "id": "mplt_std",
+   "template": "prepare",
+   "desc": "mplt_STD_MEMBER (inlined, mplt_ prefix)",
+   "inputs": [
+    "src_MEMBERS"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "mplt_std_0",
+      "enabled": true,
+      "target": "member_id",
+      "expression": "UPPER(TRIM(member_id))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_1",
+      "enabled": true,
+      "target": "first_name",
+      "expression": "concat_ws('', transform(sequence(1, length(TRIM(first_name))), i -> CASE WHEN i = 1 OR NOT substr(TRIM(first_name), i-1, 1) RLIKE '[\\\\p{L}\\\\p{N}]' THEN upper(substr(TRIM(first_name), i, 1)) ELSE lower(substr(TRIM(first_name), i, 1)) END))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_2",
+      "enabled": true,
+      "target": "last_name",
+      "expression": "concat_ws('', transform(sequence(1, length(TRIM(last_name))), i -> CASE WHEN i = 1 OR NOT substr(TRIM(last_name), i-1, 1) RLIKE '[\\\\p{L}\\\\p{N}]' THEN upper(substr(TRIM(last_name), i, 1)) ELSE lower(substr(TRIM(last_name), i, 1)) END))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_3",
+      "enabled": true,
+      "target": "email",
+      "expression": "CASE WHEN LENGTH(TRIM(email)) = 0 OR email IS NULL THEN NULL ELSE LOWER(TRIM(email)) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_4",
+      "enabled": true,
+      "target": "phone",
+      "expression": "CASE WHEN LENGTH(TRIM(phone)) = 0 THEN NULL ELSE TRIM(phone) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_5",
+      "enabled": true,
+      "target": "card_pan",
+      "expression": "CASE WHEN LENGTH(TRIM(card_pan)) = 0 THEN NULL ELSE TRIM(card_pan) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_6",
+      "enabled": true,
+      "target": "postal_code",
+      "expression": "TRIM(postal_code)"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_7",
+      "enabled": true,
+      "target": "country_code",
+      "expression": "CASE WHEN country_code IS NULL THEN 'DE' ELSE UPPER(TRIM(country_code)) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_8",
+      "enabled": true,
+      "target": "tier_code",
+      "expression": "UPPER(TRIM(tier_code))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_9",
+      "enabled": true,
+      "target": "status",
+      "expression": "UPPER(TRIM(status))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_10",
+      "enabled": true,
+      "target": "enrolled_date",
+      "expression": "CAST(enrolled_date AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_11",
+      "enabled": true,
+      "target": "updated_at",
+      "expression": "CAST(updated_at AS TIMESTAMP)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "latest",
+   "template": "unique",
+   "desc": "SRT_MEMBER + FIL_LATEST",
+   "inputs": [
+    "mplt_std"
+   ],
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "member_id"
+    ],
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "updated_at",
+       "type": "expr"
+      },
+      "sortBy": "DESC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tracked",
+   "template": "prepare",
+   "desc": "EXP_HASH (MD5)",
+   "inputs": [
+    "latest"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "tracked_0",
+      "enabled": true,
+      "target": "tracked_hash",
+      "expression": "md5(CONCAT(COALESCE(tier_code, ''), '|', COALESCE(postal_code, ''), '|', COALESCE(email, '')))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "dim_src",
+   "template": "source",
+   "desc": "dim_member (also the target: read before overwrite)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.dim_member"
+    }
+   }
+  },
+  {
+   "id": "dim_cur",
+   "template": "filter",
+   "desc": "LKP_DIM_CURRENT SQL override (WHERE current_flag = 'Y') as filter on the lookup source",
+   "inputs": [
+    "dim_src"
+   ],
+   "config": {
+    "condition": "current_flag = 'Y'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "current_flag = 'Y'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "dim_cur_h",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "dim_cur"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "dim_cur_h_0",
+      "enabled": true,
+      "target": "dim_hash",
+      "expression": "md5(CONCAT(COALESCE(tier_code, ''), '|', COALESCE(postal_code, ''), '|', COALESCE(email, '')))"
+     },
+     {
+      "type": "formula",
+      "id": "dim_cur_h_1",
+      "enabled": true,
+      "target": "dim_key",
+      "expression": "member_key"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_dim",
+   "template": "join",
+   "desc": "LKP_DIM_CURRENT (join left)",
+   "inputs": [
+    "tracked",
+    "dim_cur_h"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "member_id",
+        "right": "member_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "chg",
+   "template": "prepare",
+   "desc": "EXP_CHANGE",
+   "inputs": [
+    "lkp_dim"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "chg_0",
+      "enabled": true,
+      "target": "change_flag",
+      "expression": "CASE WHEN dim_key IS NULL THEN 'NEW' WHEN dim_hash != tracked_hash THEN 'CHANGED' ELSE 'NOCHANGE' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "new_ver",
+   "template": "filter",
+   "desc": "RTR_CHANGE NEW_VERSION",
+   "inputs": [
+    "chg"
+   ],
+   "config": {
+    "condition": "change_flag IN ('NEW', 'CHANGED')",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "change_flag IN ('NEW', 'CHANGED')"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "new_keys",
+   "template": "sql",
+   "desc": "SEQ_DIM_KEY (sql ROW_NUMBER, skill Step 7)",
+   "inputs": [
+    "new_ver"
+   ],
+   "config": {
+    "query": "SELECT CAST((SELECT MAX(member_key) + 1 FROM daphnedemos_catalog.mig_cx_infa_03.dim_member) AS BIGINT) - 1 + ROW_NUMBER() OVER (ORDER BY member_id) AS member_key, member_id, tier_code, postal_code, email, (SELECT MAX(as_of) FROM daphnedemos_catalog.mig_cx_infa_03.lo_run_control) AS valid_from, DATE'9999-12-31' AS valid_to, 'Y' AS current_flag FROM new_ver"
+   }
+  },
+  {
+   "id": "changed_only",
+   "template": "filter",
+   "desc": "RTR_CHANGE EXPIRE",
+   "inputs": [
+    "chg"
+   ],
+   "config": {
+    "condition": "change_flag = 'CHANGED'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "change_flag = 'CHANGED'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "expire_rows",
+   "template": "sql",
+   "desc": "UPD_EXPIRE as a rebuild row (valid_to = AS_OF - 1, current_flag N)",
+   "inputs": [
+    "dim_src",
+    "changed_only"
+   ],
+   "config": {
+    "query": "SELECT d.member_key, d.member_id, d.tier_code, d.postal_code, d.email, d.valid_from, (SELECT MAX(as_of) FROM daphnedemos_catalog.mig_cx_infa_03.lo_run_control) - 1 AS valid_to, 'N' AS current_flag FROM dim_src d JOIN changed_only c ON d.member_key = c.dim_key WHERE d.current_flag = 'Y'"
+   }
+  },
+  {
+   "id": "unchanged",
+   "template": "sql",
+   "desc": "rows not touched by the run",
+   "inputs": [
+    "dim_src",
+    "expire_rows"
+   ],
+   "config": {
+    "query": "SELECT d.* FROM dim_src d LEFT ANTI JOIN expire_rows e ON d.member_key = e.member_key"
+   }
+  },
+  {
+   "id": "final_rows",
+   "template": "combine",
+   "desc": "UNION ALL: final-state rebuild (skill Step 7)",
+   "inputs": [
+    "unchanged",
+    "expire_rows",
+    "new_keys"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "out_dim",
+   "template": "output",
+   "desc": "TGT_dim_member",
+   "inputs": [
+    "final_rows"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "dim_member",
+    "write_mode": "overwrite"
+   }
+  }
+ ]
+}

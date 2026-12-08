@@ -1,0 +1,256 @@
+{
+ "name": "campaign_prep",
+ "readme": "# CAMPAIGN prep, split, control, conversions (baseline: Dataiku skill v1)\n\n| DSS recipe / step | Designer operator |\n|---|---|\n| prep_contacts (Prepare) | t_contacts, f_contacts |\n| split_contacts (Split FILTER) | f_treated / f_holdout |\n| distinct_campaign_treated (Distinct) | sql_distinct |\n| cross_campaign_customers (Join CROSS with calendar) | cross_cc (pre-filter on rfm) |\n| control_anti_join (Join LEFT ANTI) | anti_ctl |\n| prep_conversions (Prepare) | t_conv |\n\ncrm_rfm is the CRM_CORE exposed dataset (cross-project, read as table).",
+ "nodes": [
+  {
+   "id": "src_contacts",
+   "template": "source",
+   "desc": "campaign_contacts_raw",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/campaign_contacts_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_conv",
+   "template": "source",
+   "desc": "conversions_raw",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/conversions_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_cal",
+   "template": "source",
+   "desc": "campaign_calendar (Inline/Editable)",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/campaign_calendar.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_rfm",
+   "template": "source",
+   "desc": "CRM_CORE.crm_rfm (shared/exposed)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_rfm"
+    }
+   }
+  },
+  {
+   "id": "t_cal",
+   "template": "transform",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "campaign_id",
+     "CAST(campaign_start AS DATE) AS campaign_start",
+     "CAST(campaign_end AS DATE) AS campaign_end"
+    ]
+   },
+   "inputs": [
+    "src_cal"
+   ]
+  },
+  {
+   "id": "out_campaign_calendar",
+   "template": "output",
+   "desc": "calendar as table for the uplift SQL script",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "campaign_calendar"
+   },
+   "inputs": [
+    "t_cal"
+   ]
+  },
+  {
+   "id": "t_contacts",
+   "template": "transform",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "contact_id",
+     "UPPER(TRIM(customer_id)) AS customer_id",
+     "UPPER(TRIM(campaign_id)) AS campaign_id",
+     "TO_TIMESTAMP(contact_ts, 'yyyy-MM-dd HH:mm:ss') AS contact_ts",
+     "channel",
+     "UPPER(TRIM(treatment_flag)) AS treatment_flag"
+    ]
+   },
+   "inputs": [
+    "src_contacts"
+   ]
+  },
+  {
+   "id": "f_contacts",
+   "template": "filter",
+   "desc": "RemoveRowsOnEmpty customer_id",
+   "config": {
+    "condition": "customer_id IS NOT NULL AND customer_id <> ''"
+   },
+   "inputs": [
+    "t_contacts"
+   ]
+  },
+  {
+   "id": "f_treated",
+   "template": "filter",
+   "desc": "Split rule 0 (exclusive, first match)",
+   "config": {
+    "condition": "treatment_flag = 'T'"
+   },
+   "inputs": [
+    "f_contacts"
+   ]
+  },
+  {
+   "id": "f_holdout",
+   "template": "filter",
+   "desc": "Split rule 1",
+   "config": {
+    "condition": "treatment_flag = 'H' AND NOT (treatment_flag = 'T')"
+   },
+   "inputs": [
+    "f_contacts"
+   ]
+  },
+  {
+   "id": "out_contacts_treated",
+   "template": "output",
+   "desc": "treated contacts",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "contacts_treated"
+   },
+   "inputs": [
+    "f_treated"
+   ]
+  },
+  {
+   "id": "sql_distinct",
+   "template": "sql",
+   "desc": "Distinct keys",
+   "config": {
+    "query": "SELECT DISTINCT campaign_id, customer_id FROM f_treated"
+   },
+   "inputs": [
+    "f_treated"
+   ]
+  },
+  {
+   "id": "out_campaign_treated",
+   "template": "output",
+   "desc": "distinct treated customers per campaign",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "campaign_treated"
+   },
+   "inputs": [
+    "sql_distinct"
+   ]
+  },
+  {
+   "id": "f_rfm",
+   "template": "filter",
+   "desc": "pre-filter right side of cross join",
+   "config": {
+    "condition": "country_iso IS NOT NULL"
+   },
+   "inputs": [
+    "src_rfm"
+   ]
+  },
+  {
+   "id": "cross_cc",
+   "template": "join",
+   "desc": "CROSS JOIN (campaign x customer)",
+   "config": {
+    "join_type": "cross",
+    "join_conditions": "",
+    "expressions": [
+     "left.customer_id",
+     "left.country_iso",
+     "left.m_score",
+     "right.campaign_id"
+    ]
+   },
+   "inputs": [
+    "f_rfm",
+    "t_cal"
+   ]
+  },
+  {
+   "id": "anti_ctl",
+   "template": "join",
+   "desc": "LEFT ANTI: not treated in campaign",
+   "config": {
+    "join_type": "left_anti",
+    "join_conditions": "left.campaign_id = right.campaign_id AND left.customer_id = right.customer_id",
+    "expressions": [
+     "campaign_id",
+     "customer_id",
+     "country_iso",
+     "m_score"
+    ]
+   },
+   "inputs": [
+    "cross_cc",
+    "sql_distinct"
+   ]
+  },
+  {
+   "id": "out_campaign_control",
+   "template": "output",
+   "desc": "control group",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "campaign_control"
+   },
+   "inputs": [
+    "anti_ctl"
+   ]
+  },
+  {
+   "id": "t_conv",
+   "template": "transform",
+   "desc": "round to cents (Java Math.round)",
+   "config": {
+    "expressions": [
+     "order_id",
+     "UPPER(TRIM(customer_id)) AS customer_id",
+     "TO_TIMESTAMP(order_ts, 'yyyy-MM-dd HH:mm:ss') AS order_ts",
+     "FLOOR(CAST(order_amount AS DOUBLE) * 100 + 0.5) / 100 AS order_amount"
+    ]
+   },
+   "inputs": [
+    "src_conv"
+   ]
+  },
+  {
+   "id": "out_conversions_clean",
+   "template": "output",
+   "desc": "orders",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "conversions_clean"
+   },
+   "inputs": [
+    "t_conv"
+   ]
+  }
+ ]
+}

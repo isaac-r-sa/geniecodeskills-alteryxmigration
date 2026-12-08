@@ -1,0 +1,194 @@
+{
+  "run_name": "infa_03 fixed loyalty daily",
+  "tasks": [
+    {
+      "task_key": "set_run_control",
+      "sql_task": {
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/helpers/set_run_control.sql"
+        },
+        "warehouse_id": "2070ab597ea5159d",
+        "parameters": {
+          "p_as_of": "2026-12-07"
+        }
+      }
+    },
+    {
+      "task_key": "m1_events",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/fixed/m_LO_EVENTS_FLATTEN.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "set_run_control"
+        }
+      ]
+    },
+    {
+      "task_key": "publish_counts",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/helpers/publish_counts"
+      },
+      "depends_on": [
+        {
+          "task_key": "m1_events"
+        }
+      ],
+      "run_if": "ALL_DONE"
+    },
+    {
+      "task_key": "dec_events_loaded",
+      "depends_on": [
+        {
+          "task_key": "publish_counts"
+        }
+      ],
+      "condition_task": {
+        "op": "GREATER_THAN",
+        "left": "{{tasks.publish_counts.values.success_target_rows}}",
+        "right": "0"
+      }
+    },
+    {
+      "task_key": "upd_watermark",
+      "sql_task": {
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/helpers/upd_watermark.sql"
+        },
+        "warehouse_id": "2070ab597ea5159d"
+      },
+      "depends_on": [
+        {
+          "task_key": "dec_events_loaded",
+          "outcome": "true"
+        }
+      ]
+    },
+    {
+      "task_key": "m2_member_masked",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/fixed/m_LO_MEMBER_MASKED.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "set_run_control"
+        }
+      ]
+    },
+    {
+      "task_key": "m6_member_scd2",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/fixed/m_LO_MEMBER_SCD2.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "set_run_control"
+        }
+      ]
+    },
+    {
+      "task_key": "m3_points_earn",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/fixed/m_LO_POINTS_EARN.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "dec_events_loaded",
+          "outcome": "true"
+        },
+        {
+          "task_key": "m2_member_masked"
+        }
+      ]
+    },
+    {
+      "task_key": "m4_tier_requal",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/fixed/m_LO_TIER_REQUAL.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "dec_events_loaded",
+          "outcome": "true"
+        },
+        {
+          "task_key": "m2_member_masked"
+        }
+      ]
+    },
+    {
+      "task_key": "m5_points_expiry",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/fixed/m_LO_POINTS_EXPIRY.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "m3_points_earn"
+        }
+      ]
+    },
+    {
+      "task_key": "m7_member_summary",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/fixed/m_LO_MEMBER_SUMMARY.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "m4_tier_requal"
+        },
+        {
+          "task_key": "m5_points_expiry"
+        }
+      ]
+    },
+    {
+      "task_key": "cmd_log_error",
+      "sql_task": {
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/helpers/log_error.sql"
+        },
+        "warehouse_id": "2070ab597ea5159d"
+      },
+      "depends_on": [
+        {
+          "task_key": "m5_points_expiry"
+        }
+      ],
+      "run_if": "AT_LEAST_ONE_FAILED"
+    },
+    {
+      "task_key": "notify_skip",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/helpers/notify_skip"
+      },
+      "depends_on": [
+        {
+          "task_key": "dec_events_loaded",
+          "outcome": "false"
+        }
+      ]
+    },
+    {
+      "task_key": "cmd_touch_done",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/helpers/touch_done"
+      },
+      "depends_on": [
+        {
+          "task_key": "m7_member_summary"
+        },
+        {
+          "task_key": "m6_member_scd2"
+        }
+      ]
+    }
+  ],
+  "email_notifications": {
+    "on_failure": [
+      "daphne.koch@databricks.com"
+    ],
+    "on_success": [
+      "daphne.koch@databricks.com"
+    ]
+  }
+}

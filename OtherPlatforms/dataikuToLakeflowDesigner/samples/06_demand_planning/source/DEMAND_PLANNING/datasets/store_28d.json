@@ -1,0 +1,30 @@
+{
+  "type": "Snowflake",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "dwh_snowflake_demand",
+    "mode": "table",
+    "schema": "DEMAND",
+    "table": "STORE_28D"
+  },
+  "schema": {
+    "columns": [],
+    "userModified": false
+  },
+  "tags": [
+    "output",
+    "partitioned"
+  ],
+  "description": "Rolling 28-day store KPIs per calendar day partition.",
+  "partitioning": {
+    "dimensions": [
+      {
+        "name": "day",
+        "type": "time",
+        "timeUnit": "DAY"
+      }
+    ],
+    "files": []
+  }
+}

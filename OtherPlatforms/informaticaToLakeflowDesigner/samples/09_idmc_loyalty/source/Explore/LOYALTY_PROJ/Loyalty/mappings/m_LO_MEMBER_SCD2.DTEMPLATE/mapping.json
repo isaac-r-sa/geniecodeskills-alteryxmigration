@@ -1,0 +1,349 @@
+{
+  "@type": "mapping",
+  "@version": "3.0",
+  "name": "m_LO_MEMBER_SCD2",
+  "description": "Member dimension SCD2 on tier, postal code, email (MD5 change detection). NEW/CHANGED get new versions; CHANGED expire the current row. Sequence on the new-version path.",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "createdBy": "daphne.koch",
+  "parameters": [
+    {
+      "name": "$$AS_OF",
+      "type": "IN",
+      "datatype": "string",
+      "defaultValue": "2026-12-07"
+    },
+    {
+      "name": "$$DIM_MAX_KEY",
+      "type": "IN",
+      "datatype": "bigint",
+      "defaultValue": "769"
+    }
+  ],
+  "sources": [
+    {
+      "name": "src_MEMBERS",
+      "connection": "ADLS_RAW",
+      "file": "members.csv",
+      "format": "delimited",
+      "delimiter": ",",
+      "header": true
+    }
+  ],
+  "mapplets": [
+    "mplt_STD_MEMBER"
+  ],
+  "transformations": [
+    {
+      "name": "mplt_STD_MEMBER_INST",
+      "type": "Mapplet",
+      "ports": [],
+      "properties": {
+        "mapplet": "mplt_STD_MEMBER"
+      }
+    },
+    {
+      "name": "SRT_MEMBER",
+      "type": "Sorter",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "updated_at",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "sortKeys": [
+          {
+            "field": "member_id"
+          },
+          {
+            "field": "updated_at",
+            "direction": "DESC"
+          }
+        ]
+      }
+    },
+    {
+      "name": "FIL_LATEST",
+      "type": "Filter",
+      "ports": [
+        {
+          "name": "keep_row",
+          "datatype": "integer",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "filterCondition": "keep_row = 1"
+      }
+    },
+    {
+      "name": "EXP_HASH",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "postal_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "email",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tracked_hash",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "MD5(CONCAT(NVL(tier_code, ''), '|', NVL(postal_code, ''), '|', NVL(email, '')))"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "LKP_DIM_CURRENT",
+      "type": "Lookup",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "dim_key",
+          "datatype": "bigint",
+          "portType": "OUTPUT",
+          "expression": null
+        },
+        {
+          "name": "dim_hash",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "lookupTable": "dim_member",
+        "lookupSqlOverride": "SELECT member_key, member_id, MD5(CONCAT(NVL(tier_code, ''), '|', NVL(postal_code, ''), '|', NVL(email, ''))) AS dim_hash FROM dim_member WHERE current_flag = 'Y'",
+        "lookupCondition": "member_id = member_id",
+        "multipleMatchPolicy": "Return last row"
+      }
+    },
+    {
+      "name": "EXP_CHANGE",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "dim_key",
+          "datatype": "bigint",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "dim_hash",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tracked_hash",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "change_flag",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(ISNULL(dim_key), 'NEW', IIF(dim_hash != tracked_hash, 'CHANGED', 'NOCHANGE'))"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "RTR_CHANGE",
+      "type": "Router",
+      "ports": [
+        {
+          "name": "change_flag",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "groups": [
+          {
+            "name": "NEW_VERSION",
+            "condition": "change_flag = 'NEW' OR change_flag = 'CHANGED'"
+          },
+          {
+            "name": "EXPIRE",
+            "condition": "change_flag = 'CHANGED'"
+          }
+        ],
+        "defaultGroup": "NOCHANGE"
+      }
+    },
+    {
+      "name": "SEQ_DIM_KEY",
+      "type": "Sequence Generator",
+      "ports": [
+        {
+          "name": "member_key",
+          "datatype": "bigint",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "startValue": "$$DIM_MAX_KEY",
+        "increment": 1,
+        "connectedTo": "RTR_CHANGE.NEW_VERSION"
+      }
+    },
+    {
+      "name": "UPD_NEW",
+      "type": "Update Strategy",
+      "ports": [
+        {
+          "name": "member_key",
+          "datatype": "bigint",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "strategy": "DD_INSERT"
+      }
+    },
+    {
+      "name": "UPD_EXPIRE",
+      "type": "Update Strategy",
+      "ports": [
+        {
+          "name": "dim_key",
+          "datatype": "bigint",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "strategy": "DD_UPDATE",
+        "setValues": {
+          "valid_to": "TO_DATE($$AS_OF) - 1",
+          "current_flag": "'N'"
+        }
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "src_MEMBERS",
+      "fromPort": "member_id",
+      "to": "mplt_STD_MEMBER_INST",
+      "toPort": "in_member"
+    },
+    {
+      "from": "mplt_STD_MEMBER_INST",
+      "fromPort": "out_member",
+      "to": "SRT_MEMBER",
+      "toPort": "member_id"
+    },
+    {
+      "from": "SRT_MEMBER",
+      "fromPort": "member_id",
+      "to": "FIL_LATEST",
+      "toPort": "keep_row"
+    },
+    {
+      "from": "FIL_LATEST",
+      "fromPort": "member_id",
+      "to": "EXP_HASH",
+      "toPort": "tier_code"
+    },
+    {
+      "from": "FIL_LATEST",
+      "fromPort": "member_id",
+      "to": "LKP_DIM_CURRENT",
+      "toPort": "member_id"
+    },
+    {
+      "from": "EXP_HASH",
+      "fromPort": "tracked_hash",
+      "to": "EXP_CHANGE",
+      "toPort": "tracked_hash"
+    },
+    {
+      "from": "LKP_DIM_CURRENT",
+      "fromPort": "dim_key",
+      "to": "EXP_CHANGE",
+      "toPort": "dim_key"
+    },
+    {
+      "from": "EXP_CHANGE",
+      "fromPort": "change_flag",
+      "to": "RTR_CHANGE",
+      "toPort": "change_flag"
+    },
+    {
+      "from": "RTR_CHANGE",
+      "fromPort": "NEW_VERSION",
+      "to": "SEQ_DIM_KEY",
+      "toPort": "member_key"
+    },
+    {
+      "from": "SEQ_DIM_KEY",
+      "fromPort": "member_key",
+      "to": "UPD_NEW",
+      "toPort": "member_key"
+    },
+    {
+      "from": "RTR_CHANGE",
+      "fromPort": "EXPIRE",
+      "to": "UPD_EXPIRE",
+      "toPort": "dim_key"
+    },
+    {
+      "from": "UPD_NEW",
+      "fromPort": "member_key",
+      "to": "TGT_dim_member",
+      "toPort": "member_key"
+    },
+    {
+      "from": "UPD_EXPIRE",
+      "fromPort": "dim_key",
+      "to": "TGT_dim_member",
+      "toPort": "member_key"
+    }
+  ],
+  "targets": [
+    {
+      "name": "TGT_dim_member",
+      "connection": "UC_LOYALTY",
+      "table": "dim_member",
+      "operation": "Update as Update",
+      "updateKeys": [
+        "member_key"
+      ]
+    }
+  ],
+  "dynamicFieldRules": []
+}

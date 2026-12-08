@@ -1,0 +1,92 @@
+{
+  "run_name": "dku_01_demand fixed NEGATIVE (forced check failure)",
+  "tasks": [
+    {
+      "task_key": "z1_clean",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/designer/z1_clean.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "z2_features",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/designer/z2_features.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "z1_clean"
+        }
+      ]
+    },
+    {
+      "task_key": "check_run_checks_metrics",
+      "sql_task": {
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/designer/checks/weekly_checks_forced_fail.sql",
+          "source": "WORKSPACE"
+        },
+        "warehouse_id": "2070ab597ea5159d"
+      },
+      "depends_on": [
+        {
+          "task_key": "z2_features"
+        }
+      ]
+    },
+    {
+      "task_key": "check_no_duplicate_sku_store_week",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/designer/checks/custom_duplicate_check"
+      },
+      "depends_on": [
+        {
+          "task_key": "z2_features"
+        }
+      ]
+    },
+    {
+      "task_key": "set_project_variables_last_week",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/designer/checks/set_project_variables"
+      },
+      "depends_on": [
+        {
+          "task_key": "z2_features"
+        }
+      ]
+    },
+    {
+      "task_key": "z3_publish",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/designer/z3_publish.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "check_run_checks_metrics"
+        },
+        {
+          "task_key": "check_no_duplicate_sku_store_week"
+        }
+      ]
+    },
+    {
+      "task_key": "quarantine_on_check_failure",
+      "sql_task": {
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/designer/checks/notify_failure.sql",
+          "source": "WORKSPACE"
+        },
+        "warehouse_id": "2070ab597ea5159d"
+      },
+      "depends_on": [
+        {
+          "task_key": "check_run_checks_metrics"
+        },
+        {
+          "task_key": "check_no_duplicate_sku_store_week"
+        }
+      ],
+      "run_if": "AT_LEAST_ONE_FAILED"
+    }
+  ]
+}

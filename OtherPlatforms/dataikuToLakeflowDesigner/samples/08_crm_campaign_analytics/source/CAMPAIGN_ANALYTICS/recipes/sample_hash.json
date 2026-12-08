@@ -1,0 +1,36 @@
+{
+  "type": "sampling",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_clean_r2",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sample_hash",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "mode": "HASH_SAMPLE",
+    "keyColumn": "contact_id",
+    "modulo": 10,
+    "remainder": 0
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

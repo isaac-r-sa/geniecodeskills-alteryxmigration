@@ -1,0 +1,147 @@
+{
+  "name": "Weekly demand refresh",
+  "type": "step_based",
+  "active": true,
+  "triggers": [
+    {
+      "type": "temporal",
+      "params": {
+        "frequency": "Weekly",
+        "weekdays": [
+          1
+        ],
+        "hour": 5,
+        "minute": 0,
+        "timezone": "Europe/Berlin"
+      }
+    }
+  ],
+  "scenarioVariables": {
+    "current_week": "2026-W49"
+  },
+  "params": {
+    "steps": [
+      {
+        "type": "set_project_variables",
+        "name": "Read last built week",
+        "params": {
+          "source": "SQL",
+          "connection": "dwh_snowflake_demand",
+          "query": "SELECT MAX(week) AS last_built_week FROM DEMAND.WEEKLY_DEMAND_FEATURES",
+          "variables": [
+            {
+              "variable": "last_built_week",
+              "column": "LAST_BUILT_WEEK"
+            }
+          ]
+        }
+      },
+      {
+        "type": "build_flowitem",
+        "name": "Build weekly features for current week",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "weekly_demand_features",
+              "partitions": "${current_week}"
+            }
+          ],
+          "jobType": "RECURSIVE_FORCED_BUILD"
+        }
+      },
+      {
+        "type": "run_checks",
+        "name": "Check weekly features",
+        "failOnError": true,
+        "params": {
+          "dataset": "weekly_demand_features",
+          "metrics": [
+            {
+              "type": "recordCount"
+            },
+            {
+              "type": "columnMinMax",
+              "column": "net_amount_sum"
+            }
+          ],
+          "checks": [
+            {
+              "type": "recordCount",
+              "minValue": 1000
+            },
+            {
+              "type": "columnRange",
+              "column": "net_amount_sum",
+              "minValue": 0,
+              "maxValue": 5000
+            },
+            {
+              "type": "python",
+              "name": "no_duplicate_sku_store_week",
+              "code": "rows = dataset.get_dataframe()\\ndup = rows.duplicated(['sku_num','store_code','week_start']).sum()\\nassert dup == 0, f'{dup} duplicate keys'"
+            }
+          ]
+        }
+      },
+      {
+        "type": "build_flowitem",
+        "name": "Publish baseline, rollup and promo lift",
+        "runConditionEnabled": true,
+        "runCondition": "previous_step.outcome == 'SUCCESS'",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "baseline_forecast"
+            },
+            {
+              "type": "DATASET",
+              "itemId": "store_week_rollup"
+            },
+            {
+              "type": "DATASET",
+              "itemId": "promo_lift"
+            }
+          ],
+          "jobType": "RECURSIVE_BUILD"
+        }
+      },
+      {
+        "type": "exec_sql",
+        "name": "Quarantine on check failure",
+        "runConditionEnabled": true,
+        "runCondition": "previous_step.outcome == 'FAILED'",
+        "params": {
+          "connection": "dwh_snowflake_demand",
+          "query": "INSERT INTO DEMAND.SCENARIO_AUDIT SELECT CURRENT_TIMESTAMP(), 'WEEKLY_DEMAND_REFRESH', 'QUARANTINED'"
+        }
+      }
+    ]
+  },
+  "reporters": [
+    {
+      "messaging": {
+        "type": "mail-scenario",
+        "configuration": {
+          "recipients": "demand-planning@retail.example",
+          "subject": "Weekly demand refresh FAILED"
+        }
+      },
+      "phase": "END",
+      "runConditionEnabled": true,
+      "runCondition": "outcome != 'SUCCESS'"
+    },
+    {
+      "messaging": {
+        "type": "teams-scenario",
+        "configuration": {
+          "webhookUrl": "${teams_webhook}"
+        }
+      },
+      "phase": "END",
+      "runConditionEnabled": true,
+      "runCondition": "outcome != 'SUCCESS'"
+    }
+  ]
+}

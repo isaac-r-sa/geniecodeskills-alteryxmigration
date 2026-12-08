@@ -1,0 +1,49 @@
+{
+  "type": "application",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "conversions_clean",
+          "deps": []
+        },
+        {
+          "ref": "crm_rfm",
+          "deps": []
+        },
+        {
+          "ref": "contacts_treated",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "attribution_touch_at",
+          "deps": []
+        },
+        {
+          "ref": "asof_last_touch_at",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "applicationId": "ATTRIBUTION_APP",
+    "variables": {
+      "country": "AT"
+    },
+    "projectKey": "CAMPAIGN_ANALYTICS"
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 2
+  }
+}

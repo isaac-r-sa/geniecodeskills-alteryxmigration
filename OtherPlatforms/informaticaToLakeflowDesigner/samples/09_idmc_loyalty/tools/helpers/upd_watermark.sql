@@ -1,0 +1,1 @@
+MERGE INTO daphnedemos_catalog.mig_cx_infa_03.lo_watermark t USING (SELECT 'LO_EVENTS_FLATTEN' AS process_name, MAX(txn_ts) AS mx FROM daphnedemos_catalog.mig_cx_infa_03.lo_stg_txn_line) s ON t.process_name = s.process_name WHEN MATCHED AND s.mx > t.last_run_ts THEN UPDATE SET t.last_run_ts = s.mx;

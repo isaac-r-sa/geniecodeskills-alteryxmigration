@@ -1,0 +1,379 @@
+{
+ "name": "m_LO_TIER_REQUAL",
+ "readme": "## m_LO_TIER_REQUAL (baseline)\nIDMC mapping m_LO_TIER_REQUAL. See LEARNINGS.md.",
+ "nodes": [
+  {
+   "id": "src_line",
+   "template": "source",
+   "desc": "lo_stg_txn_line",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_stg_txn_line"
+    }
+   }
+  },
+  {
+   "id": "signed",
+   "template": "prepare",
+   "desc": "EXP_SIGNED",
+   "inputs": [
+    "src_line"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "signed_0",
+      "enabled": true,
+      "target": "signed_net",
+      "expression": "CASE WHEN is_refund = 'Y' THEN -net_amount ELSE net_amount END"
+     },
+     {
+      "type": "formula",
+      "id": "signed_1",
+      "enabled": true,
+      "target": "txn_date",
+      "expression": "CAST(txn_ts AS DATE)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fil_12m",
+   "template": "filter",
+   "desc": "FIL_12M (AS_OF literal, baseline)",
+   "inputs": [
+    "signed"
+   ],
+   "config": {
+    "condition": "txn_date > ADD_MONTHS(DATE'2026-12-07', -12) AND txn_date <= DATE'2026-12-07'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "txn_date > ADD_MONTHS(DATE'2026-12-07', -12) AND txn_date <= DATE'2026-12-07'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "agg_spend",
+   "template": "aggregate",
+   "desc": "AGG_SPEND",
+   "inputs": [
+    "fil_12m"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "member_id",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "signed_net",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "spend_12m"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_mem",
+   "template": "source",
+   "desc": "lo_member_masked",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_member_masked"
+    }
+   }
+  },
+  {
+   "id": "mem_master",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "src_mem"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "mem_master_0",
+      "enabled": true,
+      "target": "member_id",
+      "expression": "mem_member_id"
+     },
+     {
+      "type": "formula",
+      "id": "mem_master_1",
+      "enabled": true,
+      "target": "tier_src",
+      "expression": "mem_tier_code"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jnr_master",
+   "template": "join",
+   "desc": "JNR_MASTER Detail Outer = join left with left = master (skill Step 2)",
+   "inputs": [
+    "mem_master",
+    "agg_spend"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "member_id",
+        "right": "member_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "spend0",
+   "template": "prepare",
+   "desc": "EXP_SPEND0",
+   "inputs": [
+    "jnr_master"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "spend0_0",
+      "enabled": true,
+      "target": "spend_12m",
+      "expression": "COALESCE(spend_12m, 0)"
+     },
+     {
+      "type": "formula",
+      "id": "spend0_1",
+      "enabled": true,
+      "target": "k",
+      "expression": "1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_tier",
+   "template": "source",
+   "desc": "tier_rules",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.tier_rules"
+    }
+   }
+  },
+  {
+   "id": "tier_k",
+   "template": "prepare",
+   "desc": "constant equality key so the range join has a join key",
+   "inputs": [
+    "src_tier"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "tier_k_0",
+      "enabled": true,
+      "target": "k",
+      "expression": "1"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_tier_range",
+   "template": "join",
+   "desc": "LKP_TIER_RANGE (range join; Report error = validation)",
+   "inputs": [
+    "spend0",
+    "tier_k"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "k",
+        "right": "k"
+       }
+      ],
+      "join_conditions": "t1.min_spend <= t0.spend_12m AND (t1.max_spend > t0.spend_12m OR t1.max_spend IS NULL)"
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "member_tier",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "lkp_tier_range"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "member_tier_0",
+      "enabled": true,
+      "target": "tier_code",
+      "expression": "tier_code"
+     },
+     {
+      "type": "formula",
+      "id": "member_tier_1",
+      "enabled": true,
+      "target": "requal_flag",
+      "expression": "CASE WHEN COALESCE(tier_code, '~') != COALESCE(tier_src, '~') THEN 'Y' ELSE 'N' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_tier",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "member_tier"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "spend_12m"
+     },
+     {
+      "column": "tier_code"
+     },
+     {
+      "column": "tier_src"
+     },
+     {
+      "column": "requal_flag"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_tier",
+   "template": "output",
+   "desc": "TGT_lo_member_tier",
+   "inputs": [
+    "tgt_tier"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_member_tier",
+    "write_mode": "overwrite"
+   }
+  },
+  {
+   "id": "rnk_top2",
+   "template": "sql",
+   "desc": "RNK_TOP2 (skill Step 4.7 says: at most N rows; fixed = RANK() <= N, ties included)",
+   "inputs": [
+    "member_tier"
+   ],
+   "config": {
+    "query": "SELECT member_id, tier_code, spend_12m, rank_index FROM (SELECT member_id, tier_code, spend_12m, RANK() OVER (PARTITION BY tier_code ORDER BY spend_12m DESC) AS rank_index, ROW_NUMBER() OVER (PARTITION BY tier_code ORDER BY spend_12m DESC, member_id) AS rn FROM member_tier WHERE tier_code IS NOT NULL) WHERE rn <= 2"
+   }
+  },
+  {
+   "id": "tgt_top",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "rnk_top2"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "tier_code"
+     },
+     {
+      "column": "spend_12m"
+     },
+     {
+      "column": "rank_index",
+      "alias": "rank_in_tier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_top",
+   "template": "output",
+   "desc": "TGT_lo_tier_top_spenders",
+   "inputs": [
+    "tgt_top"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_tier_top_spenders",
+    "write_mode": "overwrite"
+   }
+  }
+ ]
+}

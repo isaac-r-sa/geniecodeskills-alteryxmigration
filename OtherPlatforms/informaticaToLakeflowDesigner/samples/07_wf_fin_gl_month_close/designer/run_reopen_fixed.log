@@ -1,0 +1,5 @@
+run 702121978279646 SUCCESS 
+  s_m_FIN_FACT_GL_BALANCE                       SUCCESS
+  tmr_SETTLE                                    SUCCESS
+  evt_WAIT_MONTH_CLOSED                         SUCCESS
+  cmd_TOUCH_REOPEN_DONE                         SUCCESS

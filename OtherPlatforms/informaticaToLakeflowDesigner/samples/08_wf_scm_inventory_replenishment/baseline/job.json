@@ -1,0 +1,177 @@
+{
+ "run_name": "infa_02 wf_SCM_INVENTORY_REPLENISHMENT designer",
+ "tasks": [
+  {
+   "task_key": "tmr_SETTLE_WAIT",
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/tmr_settle_wait"
+   }
+  },
+  {
+   "task_key": "cmd_LANDING_CHECK",
+   "depends_on": [
+    {
+     "task_key": "tmr_SETTLE_WAIT"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/ctl_landing_check"
+   }
+  },
+  {
+   "task_key": "s_m_PRODUCT_DYN_CACHE",
+   "depends_on": [
+    {
+     "task_key": "cmd_LANDING_CHECK"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/designer/m_PRODUCT_DYN_CACHE.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "wklt_ASN_INGEST__s_m_ASN_XML_LOAD",
+   "depends_on": [
+    {
+     "task_key": "cmd_LANDING_CHECK"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/designer/m_ASN_XML_LOAD.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "wklt_ASN_INGEST__evt_RAISE_ASN_READY",
+   "depends_on": [
+    {
+     "task_key": "wklt_ASN_INGEST__s_m_ASN_XML_LOAD"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/ctl_event_raise"
+   }
+  },
+  {
+   "task_key": "dec_ASN_VOLUME",
+   "depends_on": [
+    {
+     "task_key": "wklt_ASN_INGEST__evt_RAISE_ASN_READY"
+    }
+   ],
+   "condition_task": {
+    "op": "GREATER_THAN_OR_EQUAL",
+    "left": "{{tasks.wklt_ASN_INGEST__s_m_ASN_XML_LOAD.values.tgt_success_rows}}",
+    "right": "100"
+   }
+  },
+  {
+   "task_key": "eml_LOW_ASN_VOLUME",
+   "depends_on": [
+    {
+     "task_key": "dec_ASN_VOLUME",
+     "outcome": "false"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/ctl_alert_low_volume"
+   }
+  },
+  {
+   "task_key": "evt_WAIT_ASN_READY",
+   "depends_on": [
+    {
+     "task_key": "dec_ASN_VOLUME",
+     "outcome": "true"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/ctl_event_wait"
+   }
+  },
+  {
+   "task_key": "wklt_ASN_ENRICH__s_m_ASN_ENRICH",
+   "depends_on": [
+    {
+     "task_key": "evt_WAIT_ASN_READY"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/designer/m_ASN_ENRICH.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "wklt_INV_REPLEN__cmd_INV_SNAPSHOT_GUARD",
+   "depends_on": [
+    {
+     "task_key": "s_m_PRODUCT_DYN_CACHE"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/ctl_inv_guard"
+   }
+  },
+  {
+   "task_key": "wklt_INV_REPLEN__s_m_INV_SNAPSHOT_DELTA_DOS",
+   "depends_on": [
+    {
+     "task_key": "wklt_INV_REPLEN__cmd_INV_SNAPSHOT_GUARD"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/designer/m_INV_SNAPSHOT_DELTA_DOS.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "wklt_INV_REPLEN__wklt_REPLEN_CALC__wklt_KPI_RANK__s_m_STORE_REPLEN_KPI",
+   "depends_on": [
+    {
+     "task_key": "wklt_INV_REPLEN__s_m_INV_SNAPSHOT_DELTA_DOS"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/designer/m_STORE_REPLEN_KPI.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "wklt_INV_REPLEN__wklt_REPLEN_CALC__s_m_REORDER_POINT_SP",
+   "depends_on": [
+    {
+     "task_key": "wklt_INV_REPLEN__wklt_REPLEN_CALC__wklt_KPI_RANK__s_m_STORE_REPLEN_KPI"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/designer/m_REORDER_POINT_SP.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "wklt_INV_REPLEN__eml_ALERT_INV_FAILED",
+   "depends_on": [
+    {
+     "task_key": "wklt_INV_REPLEN__cmd_INV_SNAPSHOT_GUARD"
+    },
+    {
+     "task_key": "wklt_INV_REPLEN__s_m_INV_SNAPSHOT_DELTA_DOS"
+    }
+   ],
+   "run_if": "AT_LEAST_ONE_FAILED",
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/ctl_alert_inv_failed"
+   }
+  },
+  {
+   "task_key": "cmd_WRITE_DONE",
+   "depends_on": [
+    {
+     "task_key": "wklt_INV_REPLEN__wklt_REPLEN_CALC__s_m_REORDER_POINT_SP"
+    },
+    {
+     "task_key": "wklt_ASN_ENRICH__s_m_ASN_ENRICH"
+    }
+   ],
+   "run_if": "ALL_SUCCESS",
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_02_supply_chain/baseline/ctl/ctl_write_done"
+   }
+  }
+ ]
+}

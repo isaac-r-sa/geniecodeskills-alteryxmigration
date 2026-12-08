@@ -1,0 +1,454 @@
+{
+ "name": "m_LO_EVENTS_FLATTEN",
+ "readme": "## m_LO_EVENTS_FLATTEN (baseline)\nIDMC mapping m_LO_EVENTS_FLATTEN. See LEARNINGS.md.",
+ "nodes": [
+  {
+   "id": "env_config",
+   "template": "python",
+   "desc": "$$LastRunTime in-out parameter (lo_watermark row); SetMaxVariable is MANUAL in baseline",
+   "config": {
+    "code": "result = spark.table(\"daphnedemos_catalog.mig_cx_infa_03.lo_watermark\").filter(\"process_name = 'LO_EVENTS_FLATTEN'\").select(\"last_run_ts\")"
+   }
+  },
+  {
+   "id": "hp_line",
+   "template": "sql",
+   "desc": "Hierarchy Parser: member -> transactions -> line_items (no Designer equivalent in the skill: sql)",
+   "inputs": [
+    "env_config"
+   ],
+   "config": {
+    "query": "SELECT t.txn_id, t.txn_ts AS txn_ts_txt, t.status, t.store_id, t.device, m.member_id, li.line_no, li.sku, li.category, li.qty, li.unit_price, li.discount_amt, li.is_refund, env_config.last_run_ts AS wm_ts FROM daphnedemos_catalog.mig_cx_infa_03.src_loyalty_events m CROSS JOIN env_config LATERAL VIEW explode(m.transactions) x AS t LATERAL VIEW explode(t.line_items) y AS li"
+   }
+  },
+  {
+   "id": "exp_line",
+   "template": "prepare",
+   "desc": "EXP_LINE + Structure Parser on device (get_json_object; malformed JSON -> NULL)",
+   "inputs": [
+    "hp_line"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "exp_line_0",
+      "enabled": true,
+      "target": "member_id",
+      "expression": "UPPER(TRIM(member_id))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_1",
+      "enabled": true,
+      "target": "txn_status",
+      "expression": "UPPER(TRIM(status))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_2",
+      "enabled": true,
+      "target": "store_id",
+      "expression": "UPPER(TRIM(store_id))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_3",
+      "enabled": true,
+      "target": "txn_ts",
+      "expression": "CAST(TRY_TO_TIMESTAMP(txn_ts_txt, 'yyyy-MM-dd HH:mm:ss') AS TIMESTAMP)"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_4",
+      "enabled": true,
+      "target": "category",
+      "expression": "CASE WHEN LENGTH(TRIM(category)) = 0 OR category IS NULL THEN 'UNKNOWN' ELSE UPPER(TRIM(category)) END"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_5",
+      "enabled": true,
+      "target": "is_refund",
+      "expression": "CASE WHEN is_refund = 'Y' THEN 'Y' ELSE 'N' END"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_6",
+      "enabled": true,
+      "target": "net_amount",
+      "expression": "ROUND(qty * unit_price - COALESCE(discount_amt, 0), 2)"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_7",
+      "enabled": true,
+      "target": "unit_price",
+      "expression": "unit_price"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_8",
+      "enabled": true,
+      "target": "discount_amt",
+      "expression": "discount_amt"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_9",
+      "enabled": true,
+      "target": "device_os",
+      "expression": "NULLIF(get_json_object(device, '$.os'), '')"
+     },
+     {
+      "type": "formula",
+      "id": "exp_line_10",
+      "enabled": true,
+      "target": "device_app_ver",
+      "expression": "NULLIF(get_json_object(device, '$.app_ver'), '')"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fil_txn_line",
+   "template": "filter",
+   "desc": "FIL_TXN_INCR + FIL_LINE_VALID (advanced condition)",
+   "inputs": [
+    "exp_line"
+   ],
+   "config": {
+    "condition": "txn_ts IS NOT NULL AND txn_ts > wm_ts AND (txn_status = 'POSTED' OR txn_status = 'REVERSED') AND qty IS NOT NULL AND qty > 0 AND unit_price IS NOT NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "txn_ts IS NOT NULL AND txn_ts > wm_ts AND (txn_status = 'POSTED' OR txn_status = 'REVERSED') AND qty IS NOT NULL AND qty > 0 AND unit_price IS NOT NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "tgt_line",
+   "template": "transform",
+   "desc": "tgt_map to lo_stg_txn_line",
+   "inputs": [
+    "fil_txn_line"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "txn_id"
+     },
+     {
+      "column": "line_no"
+     },
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "txn_ts"
+     },
+     {
+      "column": "store_id"
+     },
+     {
+      "column": "txn_status",
+      "alias": "txn_status"
+     },
+     {
+      "column": "sku"
+     },
+     {
+      "column": "category"
+     },
+     {
+      "column": "qty"
+     },
+     {
+      "column": "unit_price"
+     },
+     {
+      "column": "discount_amt"
+     },
+     {
+      "column": "net_amount"
+     },
+     {
+      "column": "is_refund"
+     },
+     {
+      "column": "device_os"
+     },
+     {
+      "column": "device_app_ver"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_line",
+   "template": "output",
+   "desc": "TGT_lo_stg_txn_line (Insert)",
+   "inputs": [
+    "tgt_line"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_stg_txn_line",
+    "write_mode": "append"
+   }
+  },
+  {
+   "id": "hp_rd",
+   "template": "sql",
+   "desc": "Hierarchy Parser: redeemed rewards",
+   "inputs": [],
+   "config": {
+    "query": "SELECT rd.redeem_id, t.txn_id, m.member_id, t.txn_ts AS txn_ts_txt, t.status, rd.redeem_ts AS redeem_ts_txt, rd.reward_code, rd.points_used, env_config.last_run_ts AS wm_ts FROM daphnedemos_catalog.mig_cx_infa_03.src_loyalty_events m CROSS JOIN env_config LATERAL VIEW explode(m.transactions) x AS t LATERAL VIEW explode(t.redemptions) y AS rd"
+   }
+  },
+  {
+   "id": "exp_rd",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "hp_rd"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "exp_rd_0",
+      "enabled": true,
+      "target": "member_id",
+      "expression": "UPPER(TRIM(member_id))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_rd_1",
+      "enabled": true,
+      "target": "txn_status",
+      "expression": "UPPER(TRIM(status))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_rd_2",
+      "enabled": true,
+      "target": "txn_ts",
+      "expression": "CAST(TRY_TO_TIMESTAMP(txn_ts_txt, 'yyyy-MM-dd HH:mm:ss') AS TIMESTAMP)"
+     },
+     {
+      "type": "formula",
+      "id": "exp_rd_3",
+      "enabled": true,
+      "target": "redeem_ts",
+      "expression": "CAST(TRY_TO_TIMESTAMP(redeem_ts_txt, 'yyyy-MM-dd HH:mm:ss') AS TIMESTAMP)"
+     },
+     {
+      "type": "formula",
+      "id": "exp_rd_4",
+      "enabled": true,
+      "target": "reward_code",
+      "expression": "UPPER(TRIM(reward_code))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fil_rd",
+   "template": "filter",
+   "desc": "",
+   "inputs": [
+    "exp_rd"
+   ],
+   "config": {
+    "condition": "txn_ts IS NOT NULL AND txn_ts > wm_ts AND (txn_status = 'POSTED' OR txn_status = 'REVERSED') AND points_used > 0",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "txn_ts IS NOT NULL AND txn_ts > wm_ts AND (txn_status = 'POSTED' OR txn_status = 'REVERSED') AND points_used > 0"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "tgt_rd",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "fil_rd"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "redeem_id"
+     },
+     {
+      "column": "txn_id"
+     },
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "redeem_ts"
+     },
+     {
+      "column": "reward_code"
+     },
+     {
+      "column": "points_used"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_rd",
+   "template": "output",
+   "desc": "TGT_lo_stg_redemption",
+   "inputs": [
+    "tgt_rd"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_stg_redemption",
+    "write_mode": "append"
+   }
+  },
+  {
+   "id": "nrm_coupon",
+   "template": "sql",
+   "desc": "Normalizer OCCURS 3 -> stack (skill Step 2)",
+   "inputs": [],
+   "config": {
+    "query": "SELECT txn_id, member_id, occ AS occurrence_no, code AS coupon_code, txn_ts_txt, status, wm_ts FROM (SELECT t.txn_id, m.member_id, t.txn_ts AS txn_ts_txt, t.status, stack(3, 1, t.coupon_1, 2, t.coupon_2, 3, t.coupon_3) AS (occ, code), env_config.last_run_ts AS wm_ts FROM daphnedemos_catalog.mig_cx_infa_03.src_loyalty_events m CROSS JOIN env_config LATERAL VIEW explode(m.transactions) x AS t) WHERE code IS NOT NULL"
+   }
+  },
+  {
+   "id": "exp_cp",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "nrm_coupon"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "exp_cp_0",
+      "enabled": true,
+      "target": "coupon_code",
+      "expression": "UPPER(TRIM(coupon_code))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_cp_1",
+      "enabled": true,
+      "target": "member_id",
+      "expression": "UPPER(TRIM(member_id))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_cp_2",
+      "enabled": true,
+      "target": "txn_status",
+      "expression": "UPPER(TRIM(status))"
+     },
+     {
+      "type": "formula",
+      "id": "exp_cp_3",
+      "enabled": true,
+      "target": "txn_ts",
+      "expression": "CAST(TRY_TO_TIMESTAMP(txn_ts_txt, 'yyyy-MM-dd HH:mm:ss') AS TIMESTAMP)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fil_cp",
+   "template": "filter",
+   "desc": "FIL_COUPON",
+   "inputs": [
+    "exp_cp"
+   ],
+   "config": {
+    "condition": "LENGTH(coupon_code) > 0",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "LENGTH(coupon_code) > 0"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "tgt_cp",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "fil_cp"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "txn_id"
+     },
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "occurrence_no"
+     },
+     {
+      "column": "coupon_code"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_cp",
+   "template": "output",
+   "desc": "TGT_lo_stg_coupon",
+   "inputs": [
+    "tgt_cp"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_stg_coupon",
+    "write_mode": "append"
+   }
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "keys": [
+    "customer_id"
+  ],
+  "orders": [
+    {
+      "column": "signup_date",
+      "desc": true,
+      "nullsLast": true
+    },
+    {
+      "column": "row_id",
+      "desc": true
+    }
+  ],
+  "firstRows": 1,
+  "lastRows": false,
+  "rowNumberColumn": null
+}

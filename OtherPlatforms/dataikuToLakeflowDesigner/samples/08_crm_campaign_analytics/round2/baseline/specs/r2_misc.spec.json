@@ -1,0 +1,73 @@
+{
+ "name": "r2_misc",
+ "readme": "# r2_misc (baseline)",
+ "nodes": [
+  {
+   "id": "src_conv",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.conversions_clean"
+    }
+   }
+  },
+  {
+   "id": "grp_orders",
+   "template": "sql",
+   "config": {
+    "query": "SELECT customer_id, COUNT(*) AS n_orders, MIN_BY(order_amount, STRUCT(order_ts, order_id)) AS first_amount, MAX_BY(order_id, STRUCT(order_ts, order_id)) AS last_order_id, ARRAY_JOIN(COLLECT_LIST(order_id), ',') AS order_ids FROM src_conv GROUP BY customer_id"
+   },
+   "inputs": [
+    "src_conv"
+   ]
+  },
+  {
+   "id": "out_orders",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_customer_orders"
+   },
+   "inputs": [
+    "grp_orders"
+   ]
+  },
+  {
+   "id": "src_dedup2",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_customers_dedup"
+    }
+   }
+  },
+  {
+   "id": "dates",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "customer_id",
+     "signup_date",
+     "DATE_ADD(signup_date, 30) AS trial_end",
+     "DATE_TRUNC('MONTH', signup_date) AS signup_month"
+    ]
+   },
+   "inputs": [
+    "src_dedup2"
+   ]
+  },
+  {
+   "id": "out_dates",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_date_funcs"
+   },
+   "inputs": [
+    "dates"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,77 @@
+{
+  "virtualInputs": [
+    {
+      "index": 0
+    },
+    {
+      "index": 1
+    }
+  ],
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "LEFT",
+      "on": [
+        {
+          "column1": {
+            "name": "customer_id",
+            "table": 0
+          },
+          "column2": {
+            "name": "customer_id",
+            "table": 1
+          },
+          "type": "EQ"
+        }
+      ]
+    }
+  ],
+  "selectedColumns": [
+    {
+      "name": "txn_id",
+      "table": 0
+    },
+    {
+      "name": "customer_id",
+      "table": 0
+    },
+    {
+      "name": "txn_date",
+      "table": 0
+    },
+    {
+      "name": "store_id",
+      "table": 0
+    },
+    {
+      "name": "amount_eur",
+      "table": 0
+    },
+    {
+      "name": "channel",
+      "table": 0
+    },
+    {
+      "name": "is_refund",
+      "table": 0
+    },
+    {
+      "name": "country_iso",
+      "table": 1
+    },
+    {
+      "name": "tier_rank",
+      "table": 1
+    }
+  ],
+  "computedColumns": [
+    {
+      "name": "tenure_at_txn",
+      "expression": "diff(val(\"txn_date\"), val(\"signup_date\"), \"days\")"
+    }
+  ],
+  "postFilter": {
+    "enabled": false
+  }
+}

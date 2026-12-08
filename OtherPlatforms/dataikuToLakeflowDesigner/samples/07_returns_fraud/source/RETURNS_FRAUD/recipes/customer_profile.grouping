@@ -1,0 +1,55 @@
+{
+  "keys": [
+    {
+      "column": "customer_id"
+    }
+  ],
+  "globalCount": true,
+  "ordering": {
+    "column": "event_seq"
+  },
+  "values": [
+    {
+      "column": "purchase_store_id",
+      "type": "string",
+      "countDistinct": true,
+      "first": true
+    },
+    {
+      "column": "reason_code",
+      "type": "string",
+      "last": true,
+      "concat": true,
+      "concatSettings": {
+        "separator": "|",
+        "distinct": true,
+        "sorted": true
+      }
+    },
+    {
+      "column": "refund_amount",
+      "type": "decimal",
+      "sum": true,
+      "avg": true,
+      "max": true
+    },
+    {
+      "column": "store_distance_km",
+      "type": "double",
+      "avg": true
+    }
+  ],
+  "customAggregations": [
+    {
+      "name": "high_value_returns",
+      "expression": "SUM(CASE WHEN refund_amount >= 300 THEN 1 ELSE 0 END)"
+    }
+  ],
+  "preFilter": {
+    "enabled": true,
+    "formula": "refund_amount > 0"
+  },
+  "postFilter": {
+    "enabled": false
+  }
+}

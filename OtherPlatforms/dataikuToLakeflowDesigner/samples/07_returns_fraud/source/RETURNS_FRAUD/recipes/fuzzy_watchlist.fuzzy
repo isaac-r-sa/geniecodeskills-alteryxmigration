@@ -1,0 +1,42 @@
+{
+  "joinType": "LEFT",
+  "matchSelection": "BEST",
+  "tieBreakColumn": "watch_id",
+  "conditions": [
+    {
+      "left": "customer_name",
+      "right": "name",
+      "method": "NORMALIZED_LEVENSHTEIN",
+      "threshold": 0.15,
+      "normalization": {
+        "stripAccents": true,
+        "stripPunctuation": true,
+        "caseInsensitive": true,
+        "collapseWhitespace": true
+      }
+    },
+    {
+      "left": "customer_address",
+      "right": "address",
+      "method": "NORMALIZED_LEVENSHTEIN",
+      "threshold": 0.25,
+      "normalization": {
+        "stripAccents": true,
+        "stripPunctuation": true,
+        "caseInsensitive": true,
+        "collapseWhitespace": true
+      }
+    }
+  ],
+  "selectedColumns": [
+    {
+      "name": "watch_id",
+      "table": 1
+    },
+    {
+      "name": "risk_flag",
+      "table": 1,
+      "alias": "watch_risk"
+    }
+  ]
+}

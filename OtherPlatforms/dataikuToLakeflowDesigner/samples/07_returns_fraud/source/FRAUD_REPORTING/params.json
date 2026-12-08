@@ -1,0 +1,9 @@
+{
+  "projectKey": "FRAUD_REPORTING",
+  "name": "Fraud reporting",
+  "shortDesc": "Publishes fraud KPIs to the operations dashboard.",
+  "projectStatus": "Production",
+  "settings": {
+    "flowZones": []
+  }
+}

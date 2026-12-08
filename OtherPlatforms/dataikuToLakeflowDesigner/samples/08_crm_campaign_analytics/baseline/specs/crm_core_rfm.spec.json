@@ -1,0 +1,175 @@
+{
+ "name": "crm_core_rfm",
+ "readme": "# CRM_CORE RFM (baseline: Dataiku skill v1)\n\n| DSS recipe / step | Designer operator |\n|---|---|\n| prep_txn (Prepare) | t_txn1, f_txn_key, t_txn2, f_txn_date, t_txn3 |\n| join_txn_customer (Join LEFT, computed col) | join_txn |\n| window_txn_running (Window) | window_sql |\n| group_rfm (Group incl countDistinct) | group_sql |\n| sql_rfm_scores (Redshift SQL) | rfm_sql (rewritten to Spark SQL) |\n\ncrm_customers_dedup is read as a table written by crm_core_customers.",
+ "nodes": [
+  {
+   "id": "src_txn",
+   "template": "source",
+   "desc": "crm_transactions_raw",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/crm_transactions_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "t_txn1",
+   "template": "transform",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "txn_id",
+     "UPPER(TRIM(customer_id)) AS customer_id",
+     "txn_date",
+     "UPPER(TRIM(store_id)) AS store_id",
+     "CASE WHEN TRIM(channel) IS NULL OR TRIM(channel) = '' THEN 'UNKNOWN' ELSE UPPER(TRIM(channel)) END AS channel",
+     "amount_eur AS amount_raw"
+    ]
+   },
+   "inputs": [
+    "src_txn"
+   ]
+  },
+  {
+   "id": "f_txn_key",
+   "template": "filter",
+   "desc": "",
+   "config": {
+    "condition": "customer_id IS NOT NULL AND customer_id <> ''"
+   },
+   "inputs": [
+    "t_txn1"
+   ]
+  },
+  {
+   "id": "t_txn2",
+   "template": "transform",
+   "desc": "DateParser (2 formats) then amount to number",
+   "config": {
+    "expressions": [
+     "txn_id",
+     "customer_id",
+     "store_id",
+     "channel",
+     "COALESCE(CAST(TRY_TO_TIMESTAMP(txn_date, 'yyyy-MM-dd') AS DATE), CAST(TRY_TO_TIMESTAMP(txn_date, 'dd.MM.yyyy') AS DATE)) AS txn_date",
+     "CAST(amount_raw AS DOUBLE) AS amount_num"
+    ]
+   },
+   "inputs": [
+    "f_txn_key"
+   ]
+  },
+  {
+   "id": "f_txn_date",
+   "template": "filter",
+   "desc": "",
+   "config": {
+    "condition": "txn_date IS NOT NULL"
+   },
+   "inputs": [
+    "t_txn2"
+   ]
+  },
+  {
+   "id": "t_txn3",
+   "template": "transform",
+   "desc": "round(amount*100)/100 = Java Math.round",
+   "config": {
+    "expressions": [
+     "txn_id",
+     "customer_id",
+     "txn_date",
+     "store_id",
+     "channel",
+     "FLOOR(amount_num * 100 + 0.5) / 100 AS amount_eur",
+     "CASE WHEN amount_num < 0 THEN 1 ELSE 0 END AS is_refund"
+    ]
+   },
+   "inputs": [
+    "f_txn_date"
+   ]
+  },
+  {
+   "id": "src_dedup",
+   "template": "source",
+   "desc": "crm_customers_dedup (written by crm_core_customers)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_customers_dedup"
+    }
+   }
+  },
+  {
+   "id": "join_txn",
+   "template": "join",
+   "desc": "",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "left.customer_id = right.customer_id",
+    "expressions": [
+     "left.txn_id",
+     "left.customer_id",
+     "left.txn_date",
+     "left.store_id",
+     "left.amount_eur",
+     "left.channel",
+     "left.is_refund",
+     "right.country_iso",
+     "right.tier_rank",
+     "DATEDIFF(left.txn_date, right.signup_date) AS tenure_at_txn"
+    ]
+   },
+   "inputs": [
+    "t_txn3",
+    "src_dedup"
+   ]
+  },
+  {
+   "id": "window_sql",
+   "template": "sql",
+   "desc": "Window: running sum ROWS frame, lagdiff, row number (tie-break txn_id)",
+   "config": {
+    "query": "SELECT txn_id, customer_id, txn_date, store_id, amount_eur, channel, is_refund, country_iso, tier_rank, tenure_at_txn, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY txn_date, txn_id) AS row_number, SUM(amount_eur) OVER (PARTITION BY customer_id ORDER BY txn_date, txn_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS amount_eur_running, DATEDIFF(txn_date, LAG(txn_date, 1) OVER (PARTITION BY customer_id ORDER BY txn_date, txn_id)) AS txn_date_lagdiff1 FROM join_txn"
+   },
+   "inputs": [
+    "join_txn"
+   ]
+  },
+  {
+   "id": "group_sql",
+   "template": "sql",
+   "desc": "Group: countDistinct -> sql",
+   "config": {
+    "query": "SELECT customer_id, country_iso, MAX(txn_date) AS txn_date_max, COUNT(*) AS `count`, SUM(amount_eur) AS amount_eur_sum, AVG(amount_eur) AS amount_eur_avg, MAX(amount_eur_running) AS amount_eur_running_max, COUNT(DISTINCT store_id) AS store_id_distinct, SUM(is_refund) AS is_refund_sum, AVG(txn_date_lagdiff1) AS txn_date_lagdiff1_avg FROM window_sql GROUP BY customer_id, country_iso"
+   },
+   "inputs": [
+    "window_sql"
+   ]
+  },
+  {
+   "id": "rfm_sql",
+   "template": "sql",
+   "desc": "Redshift SQL recipe rewritten to Spark SQL (NTILE w/ tie-break, PERCENT_RANK, DENSE_RANK)",
+   "config": {
+    "query": "WITH g AS (SELECT customer_id, country_iso, txn_date_max, `count` AS n_txn, ROUND(amount_eur_sum, 2) AS amount_sum, amount_eur_avg AS avg_amount, amount_eur_running_max AS spend_running_max, store_id_distinct, is_refund_sum AS refund_count, txn_date_lagdiff1_avg AS avg_gap_days FROM group_sql), s AS (SELECT *, NTILE(5) OVER (ORDER BY txn_date_max, customer_id) AS r_score, NTILE(5) OVER (ORDER BY n_txn, customer_id) AS f_score, NTILE(5) OVER (ORDER BY amount_sum, customer_id) AS m_score FROM g) SELECT customer_id, country_iso, txn_date_max, n_txn, amount_sum, avg_amount, spend_running_max, store_id_distinct, refund_count, avg_gap_days, r_score, f_score, m_score, CONCAT(CAST(r_score AS STRING), CAST(f_score AS STRING), CAST(m_score AS STRING)) AS rfm_code, PERCENT_RANK() OVER (ORDER BY amount_sum) AS m_pct, DENSE_RANK() OVER (ORDER BY amount_sum DESC) AS value_dense_rank FROM s"
+   },
+   "inputs": [
+    "group_sql"
+   ]
+  },
+  {
+   "id": "out_crm_rfm",
+   "template": "output",
+   "desc": "exposed to CAMPAIGN_ANALYTICS",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "crm_rfm"
+   },
+   "inputs": [
+    "rfm_sql"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,336 @@
+{
+  "@type": "mapping",
+  "@version": "3.0",
+  "name": "m_LO_TIER_REQUAL",
+  "description": "Tier requalification on 12-month rolling signed spend (refunds negative). Range lookup (Report error), Rank top 2 per tier with ties.",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "createdBy": "daphne.koch",
+  "parameters": [
+    {
+      "name": "$$AS_OF",
+      "type": "IN",
+      "datatype": "string",
+      "defaultValue": "2026-12-07"
+    }
+  ],
+  "sources": [
+    {
+      "name": "src_lo_stg_txn_line",
+      "connection": "UC_LOYALTY",
+      "table": "lo_stg_txn_line"
+    },
+    {
+      "name": "src_MEMBER_MASKED",
+      "connection": "UC_LOYALTY",
+      "table": "lo_member_masked"
+    }
+  ],
+  "mapplets": [],
+  "transformations": [
+    {
+      "name": "EXP_SIGNED",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "net_amount",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "is_refund",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "signed_net",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "IIF(is_refund = 'Y', -net_amount, net_amount)"
+        },
+        {
+          "name": "txn_date",
+          "datatype": "date/time",
+          "portType": "OUTPUT",
+          "expression": "TO_DATE(TO_CHAR(txn_ts, 'YYYY-MM-DD'), 'YYYY-MM-DD')"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "FIL_12M",
+      "type": "Filter",
+      "ports": [
+        {
+          "name": "txn_date",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "filterCondition": "txn_date > ADD_TO_DATE(TO_DATE($$AS_OF, 'YYYY-MM-DD'), 'MM', -12) AND txn_date <= TO_DATE($$AS_OF, 'YYYY-MM-DD')"
+      }
+    },
+    {
+      "name": "AGG_SPEND",
+      "type": "Aggregator",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "signed_net",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "spend_12m",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "SUM(signed_net)"
+        }
+      ],
+      "properties": {
+        "groupBy": [
+          "member_id"
+        ]
+      }
+    },
+    {
+      "name": "JNR_MASTER",
+      "type": "Joiner",
+      "ports": [
+        {
+          "name": "mem_member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "spend_12m",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "joinType": "Detail Outer",
+        "masterSource": "src_MEMBER_MASKED",
+        "joinCondition": "mem_member_id = member_id",
+        "note": "Detail Outer: keeps ALL master rows (members without spend get NULL, then 0)"
+      }
+    },
+    {
+      "name": "EXP_SPEND0",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "spend_12m",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "spend_12m_0",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "NVL(spend_12m, 0)"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "LKP_TIER_RANGE",
+      "type": "Lookup",
+      "ports": [
+        {
+          "name": "spend_12m_0",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_min",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "lookupTable": "tier_rules",
+        "lookupCondition": "min_spend <= spend_12m_0 AND (max_spend > spend_12m_0 OR max_spend IS NULL)",
+        "multipleMatchPolicy": "Report error",
+        "returnPorts": [
+          "tier_code",
+          "min_spend"
+        ]
+      }
+    },
+    {
+      "name": "EXP_REQUAL",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_src",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "requal_flag",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(NVL(tier_code, '~') != NVL(tier_src, '~'), 'Y', 'N')"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "RNK_TOP2",
+      "type": "Rank",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "spend_12m_0",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "rank_index",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "rankType": "Top",
+        "topBottomNumber": 2,
+        "groupBy": [
+          "tier_code"
+        ],
+        "rankOn": "spend_12m_0",
+        "rankOrder": "DESC",
+        "ties": "include all tied rows (RANK)"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "src_lo_stg_txn_line",
+      "fromPort": "txn_ts",
+      "to": "EXP_SIGNED",
+      "toPort": "txn_ts"
+    },
+    {
+      "from": "EXP_SIGNED",
+      "fromPort": "txn_date",
+      "to": "FIL_12M",
+      "toPort": "txn_date"
+    },
+    {
+      "from": "FIL_12M",
+      "fromPort": "member_id",
+      "to": "AGG_SPEND",
+      "toPort": "member_id"
+    },
+    {
+      "from": "AGG_SPEND",
+      "fromPort": "spend_12m",
+      "to": "JNR_MASTER",
+      "toPort": "spend_12m"
+    },
+    {
+      "from": "JNR_MASTER",
+      "fromPort": "spend_12m",
+      "to": "EXP_SPEND0",
+      "toPort": "spend_12m"
+    },
+    {
+      "from": "EXP_SPEND0",
+      "fromPort": "spend_12m_0",
+      "to": "LKP_TIER_RANGE",
+      "toPort": "spend_12m_0"
+    },
+    {
+      "from": "LKP_TIER_RANGE",
+      "fromPort": "tier_code",
+      "to": "EXP_REQUAL",
+      "toPort": "tier_code"
+    },
+    {
+      "from": "EXP_REQUAL",
+      "fromPort": "requal_flag",
+      "to": "TGT_lo_member_tier",
+      "toPort": "requal_flag"
+    },
+    {
+      "from": "LKP_TIER_RANGE",
+      "fromPort": "tier_code",
+      "to": "RNK_TOP2",
+      "toPort": "tier_code"
+    },
+    {
+      "from": "RNK_TOP2",
+      "fromPort": "rank_index",
+      "to": "TGT_lo_tier_top_spenders",
+      "toPort": "rank_in_tier"
+    }
+  ],
+  "targets": [
+    {
+      "name": "TGT_lo_member_tier",
+      "connection": "UC_LOYALTY",
+      "table": "lo_member_tier",
+      "operation": "Truncate and Insert"
+    },
+    {
+      "name": "TGT_lo_tier_top_spenders",
+      "connection": "UC_LOYALTY",
+      "table": "lo_tier_top_spenders",
+      "operation": "Truncate and Insert"
+    }
+  ],
+  "dynamicFieldRules": []
+}

@@ -1,0 +1,36 @@
+{
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "CROSS"
+    }
+  ],
+  "virtualInputs": [
+    {
+      "index": 0,
+      "preFilter": "country_iso IS NOT NULL"
+    },
+    {
+      "index": 1
+    }
+  ],
+  "selectedColumns": [
+    {
+      "name": "campaign_id",
+      "table": 1
+    },
+    {
+      "name": "customer_id",
+      "table": 0
+    },
+    {
+      "name": "country_iso",
+      "table": 0
+    },
+    {
+      "name": "m_score",
+      "table": 0
+    }
+  ]
+}

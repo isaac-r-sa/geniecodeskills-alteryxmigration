@@ -1,0 +1,23 @@
+{
+  "@type": "mappingTask",
+  "name": "mt_member_masked",
+  "mapping": "m_LO_MEMBER_MASKED",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "runtimeEnvironment": "Serverless_Loyalty_Prod",
+  "agentGroup": "serverless",
+  "inOutParameters": [],
+  "inputParameters": [
+    {
+      "name": "$$AS_OF",
+      "source": "taskflow.p_as_of"
+    }
+  ],
+  "sessionOptions": {
+    "targetTruncate": true,
+    "errorHandling": "Stop",
+    "stopOnErrorRows": 0
+  },
+  "preSQL": [],
+  "postSQL": [],
+  "createdBy": "daphne.koch"
+}

@@ -1,0 +1,492 @@
+{
+ "name": "m_FACT_SALES",
+ "readme": "## m_FACT_SALES (wklt_FACTS)\nReads STG_SALES_LINE and DIM_CUSTOMER written by the two upstream pipelines. Variable ports -> window functions.",
+ "nodes": [
+  {
+   "id": "sq_stg_sales_line",
+   "template": "source",
+   "desc": "SQ_STG_SALES_LINE (written by m_STG_SALES)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.stg_sales_line"
+    }
+   }
+  },
+  {
+   "id": "lkp_dim_customer_src",
+   "template": "source",
+   "desc": "LKP_DIM_CUSTOMER (written by m_DIM_CUSTOMER_SCD1)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.dim_customer"
+    }
+   }
+  },
+  {
+   "id": "lkp_dim_customer",
+   "template": "join",
+   "desc": "LKP_DIM_CUSTOMER",
+   "inputs": [
+    "sq_stg_sales_line",
+    "lkp_dim_customer_src"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "CUSTOMER_ID",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       },
+       {
+        "column": "email",
+        "checked": false
+       },
+       {
+        "column": "country",
+        "checked": false
+       },
+       {
+        "column": "last_update_dt",
+        "checked": false
+       },
+       {
+        "column": "etl_batch_id",
+        "checked": false
+       },
+       {
+        "column": "customer_sk",
+        "alias": "LKP_CUSTOMER_SK"
+       },
+       {
+        "column": "segment",
+        "alias": "LKP_SEGMENT"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_running",
+   "template": "sql",
+   "desc": "SRT_CUST_DATE + EXP_RUNNING variable ports + SEQ_FACT_SK (Multi-Row Formula in the UI: running SUM, dense rank, row number)",
+   "config": {
+    "query": "SELECT *, SUM(AMOUNT_EUR) OVER (PARTITION BY CUSTOMER_ID ORDER BY ORDER_DATE, ORDER_KEY, LINE_NO ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS o_CUM_SPEND_EUR, DENSE_RANK() OVER (PARTITION BY CUSTOMER_ID ORDER BY ORDER_DATE, ORDER_KEY) AS o_CUST_ORDER_SEQ, 5000001 - 1 + ROW_NUMBER() OVER (ORDER BY CUSTOMER_ID, ORDER_DATE, ORDER_KEY, LINE_NO) AS o_FACT_SK FROM lkp_dim_customer"
+   },
+   "inputs": [
+    "lkp_dim_customer"
+   ]
+  },
+  {
+   "id": "exp_running_out",
+   "template": "prepare",
+   "desc": "EXP_RUNNING output ports",
+   "inputs": [
+    "exp_running"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_running_out_0",
+      "enabled": true,
+      "target": "o_CUSTOMER_SK",
+      "expression": "COALESCE(LKP_CUSTOMER_SK, -1)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_running_out_1",
+      "enabled": true,
+      "target": "o_SEGMENT",
+      "expression": "COALESCE(LKP_SEGMENT, 'UNKNOWN')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_running_out_2",
+      "enabled": true,
+      "target": "o_LOYALTY_TIER",
+      "expression": "CASE WHEN o_CUM_SPEND_EUR >= 1500 THEN 'GOLD' WHEN o_CUM_SPEND_EUR >= 500 THEN 'SILVER' ELSE 'BRONZE' END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_running_out_3",
+      "enabled": true,
+      "target": "o_MONTH_KEY",
+      "expression": "DATE_FORMAT(ORDER_DATE, 'yyyy-MM')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_running_out_4",
+      "enabled": true,
+      "target": "ETL_BATCH_ID",
+      "expression": "'NIGHTLY_20251231'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_map_fact",
+   "template": "transform",
+   "desc": "FACT_SALES ports",
+   "inputs": [
+    "exp_running_out"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "o_FACT_SK",
+      "alias": "FACT_SK"
+     },
+     {
+      "column": "ORDER_KEY"
+     },
+     {
+      "column": "LINE_NO"
+     },
+     {
+      "column": "o_CUSTOMER_SK",
+      "alias": "CUSTOMER_SK"
+     },
+     {
+      "column": "CUSTOMER_ID"
+     },
+     {
+      "column": "ORDER_DATE"
+     },
+     {
+      "column": "CHANNEL"
+     },
+     {
+      "column": "STORE_ID"
+     },
+     {
+      "column": "PRODUCT_ID"
+     },
+     {
+      "column": "CATEGORY"
+     },
+     {
+      "column": "QTY"
+     },
+     {
+      "column": "AMOUNT_EUR"
+     },
+     {
+      "column": "MARGIN_EUR"
+     },
+     {
+      "column": "o_CUM_SPEND_EUR",
+      "alias": "CUM_SPEND_EUR"
+     },
+     {
+      "column": "o_CUST_ORDER_SEQ",
+      "alias": "CUST_ORDER_SEQ"
+     },
+     {
+      "column": "o_LOYALTY_TIER",
+      "alias": "LOYALTY_TIER"
+     },
+     {
+      "column": "ETL_BATCH_ID"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_fact_sales",
+   "template": "output",
+   "desc": "FACT_SALES",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "fact_sales",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "tgt_map_fact"
+   ]
+  },
+  {
+   "id": "agg_cust_month",
+   "template": "aggregate",
+   "desc": "AGG_CUST_MONTH (sorted input): conditional aggregates as expression arguments, last-row pass-through via MAX(named_struct(order, value))",
+   "inputs": [
+    "exp_running_out"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "o_CUSTOMER_SK",
+      "type": "expr"
+     },
+     {
+      "expr": "CUSTOMER_ID",
+      "type": "expr"
+     },
+     {
+      "expr": "o_MONTH_KEY",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "AMOUNT_EUR",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "REVENUE_EUR"
+     },
+     {
+      "columnExpr": {
+       "expr": "o_CUST_ORDER_SEQ",
+       "type": "expr"
+      },
+      "fn": "MAX",
+      "alias": "seq_max"
+     },
+     {
+      "columnExpr": {
+       "expr": "o_CUST_ORDER_SEQ",
+       "type": "expr"
+      },
+      "fn": "MIN",
+      "alias": "seq_min"
+     },
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN CHANNEL = 'WEB' AND LINE_NO IS NOT NULL THEN 1 ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "LINES_WEB"
+     },
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN HIGH_VALUE_FLAG = 'Y' THEN 1 ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "HIGH_VALUE_LINES"
+     },
+     {
+      "columnExpr": {
+       "expr": "AMOUNT_EUR",
+       "type": "expr"
+      },
+      "fn": "MEDIAN",
+      "alias": "median_dbl"
+     },
+     {
+      "columnExpr": {
+       "expr": "named_struct('k', o_FACT_SK, 'v', o_LOYALTY_TIER)",
+       "type": "expr"
+      },
+      "fn": "MAX",
+      "alias": "last_tier"
+     },
+     {
+      "columnExpr": {
+       "expr": "named_struct('k', o_FACT_SK, 'v', o_SEGMENT)",
+       "type": "expr"
+      },
+      "fn": "MAX",
+      "alias": "last_segment"
+     }
+    ]
+   }
+  },
+  {
+   "id": "agg_cust_month_out",
+   "template": "prepare",
+   "desc": "AGG_CUST_MONTH output ports; MEDIAN returns DOUBLE: cast to DECIMAL before ROUND",
+   "inputs": [
+    "agg_cust_month"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_agg_cust_month_out_0",
+      "enabled": true,
+      "target": "ORDERS",
+      "expression": "seq_max - seq_min + 1"
+     },
+     {
+      "type": "formula",
+      "id": "a_agg_cust_month_out_1",
+      "enabled": true,
+      "target": "MEDIAN_LINE_EUR",
+      "expression": "ROUND(CAST(median_dbl AS DECIMAL(38,9)), 2)"
+     },
+     {
+      "type": "formula",
+      "id": "a_agg_cust_month_out_2",
+      "enabled": true,
+      "target": "TIER_AT_MONTH_END",
+      "expression": "last_tier.v"
+     },
+     {
+      "type": "formula",
+      "id": "a_agg_cust_month_out_3",
+      "enabled": true,
+      "target": "SEGMENT",
+      "expression": "last_segment.v"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_map_acm",
+   "template": "transform",
+   "desc": "AGG_CUSTOMER_MONTH ports",
+   "inputs": [
+    "agg_cust_month_out"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "o_CUSTOMER_SK",
+      "alias": "CUSTOMER_SK"
+     },
+     {
+      "column": "CUSTOMER_ID"
+     },
+     {
+      "column": "o_MONTH_KEY",
+      "alias": "MONTH_KEY"
+     },
+     {
+      "column": "REVENUE_EUR"
+     },
+     {
+      "column": "ORDERS"
+     },
+     {
+      "column": "LINES_WEB"
+     },
+     {
+      "column": "HIGH_VALUE_LINES"
+     },
+     {
+      "column": "MEDIAN_LINE_EUR"
+     },
+     {
+      "column": "TIER_AT_MONTH_END"
+     },
+     {
+      "column": "SEGMENT"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_agg_customer_month",
+   "template": "output",
+   "desc": "AGG_CUSTOMER_MONTH",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "agg_customer_month",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "tgt_map_acm"
+   ]
+  },
+  {
+   "id": "agg_prod_month",
+   "template": "aggregate",
+   "desc": "AGG_PROD_MONTH",
+   "inputs": [
+    "exp_running_out"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "CATEGORY",
+      "type": "expr"
+     },
+     {
+      "expr": "PRODUCT_ID",
+      "type": "expr"
+     },
+     {
+      "expr": "o_MONTH_KEY",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "AMOUNT_EUR",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "REVENUE_EUR"
+     },
+     {
+      "columnExpr": {
+       "expr": "QTY",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "QTY_SUM"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rnk_top3",
+   "template": "sql",
+   "desc": "RNK_TOP3: Rank top 3 (RANKINDEX = RANK; Multi-Row Formula 'Rank' + Filter in the UI)",
+   "config": {
+    "query": "SELECT CATEGORY, o_MONTH_KEY AS MONTH_KEY, PRODUCT_ID, REVENUE_EUR, QTY_SUM AS QTY, RANK_NO FROM (SELECT *, RANK() OVER (PARTITION BY CATEGORY, o_MONTH_KEY ORDER BY REVENUE_EUR DESC) AS RANK_NO, ROW_NUMBER() OVER (PARTITION BY CATEGORY, o_MONTH_KEY ORDER BY REVENUE_EUR DESC, PRODUCT_ID) AS rn FROM agg_prod_month) WHERE rn <= 3"
+   },
+   "inputs": [
+    "agg_prod_month"
+   ]
+  },
+  {
+   "id": "out_top_products_month",
+   "template": "output",
+   "desc": "TOP_PRODUCTS_MONTH",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "top_products_month",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "rnk_top3"
+   ]
+  }
+ ]
+}

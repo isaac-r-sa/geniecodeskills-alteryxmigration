@@ -1,0 +1,10 @@
+{
+  "projectKey": "CRM_CORE",
+  "projectName": "CRM core (shared, curated)",
+  "flowZones": [
+    {
+      "id": "zone_main",
+      "name": "Main"
+    }
+  ]
+}

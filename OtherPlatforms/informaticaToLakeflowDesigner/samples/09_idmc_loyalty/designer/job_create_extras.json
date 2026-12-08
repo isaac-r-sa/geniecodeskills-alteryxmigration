@@ -1,0 +1,5 @@
+{
+  "_comment": "NOT submitted in the test (runs/submit rejects these fields). Apply with jobs create / jobs reset in the workspace. The taskflow File Listener (directory /Volumes/loyalty/landing/incoming/events/, pattern loyalty_events_*.json, on arrival -> start) becomes a file_arrival trigger on the volume path. The job's p_as_of input is set in sql_task parameters (set_run_control).",
+  "trigger": {"file_arrival": {"url": "/Volumes/daphnedemos_catalog/mig_cx_infa_03/raw/incoming/events/", "min_time_between_triggers_seconds": 60}},
+  "parameters": [{"name": "p_as_of", "default": "2026-12-07"}]
+}

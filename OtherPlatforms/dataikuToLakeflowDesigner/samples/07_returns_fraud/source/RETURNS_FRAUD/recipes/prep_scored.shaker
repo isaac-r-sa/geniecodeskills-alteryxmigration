@@ -1,0 +1,57 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "maxProcessedMemTableBytes": -1,
+  "steps": [
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "Binner",
+      "params": {
+        "column": "refund_amount",
+        "output": "refund_band",
+        "mode": "BOUNDS",
+        "bounds": [
+          50,
+          200
+        ],
+        "labels": [
+          "LOW",
+          "MID",
+          "HIGH"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "column": "return_day",
+        "expression": "toDate(return_ts)"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "column": "event_seq",
+        "expression": "diff(return_ts, asDate(\"1970-01-01\"), \"seconds\") * 100 + if(isBlank(reason_item), 0, reason_item)"
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

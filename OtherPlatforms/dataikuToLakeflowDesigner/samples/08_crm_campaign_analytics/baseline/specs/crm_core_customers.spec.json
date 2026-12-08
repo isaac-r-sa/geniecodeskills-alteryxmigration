@@ -1,0 +1,111 @@
+{
+ "name": "crm_core_customers",
+ "readme": "# CRM_CORE customers (baseline: Dataiku skill v1)\n\n| DSS recipe / step | Designer operator |\n|---|---|\n| prep_customers (Prepare) | t_clean, f_key, t_country, t_tier |\n| topn_customer_latest (Top N) | topn (sql ROW_NUMBER) |\n\nMANUAL: none. Writes crm_customers_dedup.",
+ "nodes": [
+  {
+   "id": "src_customers",
+   "template": "source",
+   "desc": "crm_customers_raw (UploadedFiles csv)",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/crm_customers_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "t_clean",
+   "template": "transform",
+   "desc": "TRIM/TO_UPPER/FillEmpty",
+   "config": {
+    "expressions": [
+     "row_id",
+     "UPPER(TRIM(customer_id)) AS customer_id",
+     "COALESCE(TRIM(first_name), '') AS first_name",
+     "CASE WHEN TRIM(country) IS NULL OR TRIM(country) = '' THEN 'XX' ELSE TRIM(country) END AS country_t",
+     "signup_date",
+     "CASE WHEN TRIM(loyalty_tier) IS NULL OR TRIM(loyalty_tier) = '' THEN 'STANDARD' ELSE UPPER(TRIM(loyalty_tier)) END AS loyalty_tier"
+    ]
+   },
+   "inputs": [
+    "src_customers"
+   ]
+  },
+  {
+   "id": "f_key",
+   "template": "filter",
+   "desc": "RemoveRowsOnEmpty customer_id",
+   "config": {
+    "condition": "customer_id IS NOT NULL AND customer_id <> ''"
+   },
+   "inputs": [
+    "t_clean"
+   ]
+  },
+  {
+   "id": "t_country",
+   "template": "transform",
+   "desc": "FindReplace + TO_UPPER; sequential: country_iso needs country_t from previous step",
+   "config": {
+    "expressions": [
+     "row_id",
+     "customer_id",
+     "first_name",
+     "CASE LOWER(country_t) WHEN 'germany' THEN 'DE' WHEN 'deutschland' THEN 'DE' WHEN 'austria' THEN 'AT' WHEN 'österreich' THEN 'AT' ELSE UPPER(country_t) END AS country_iso",
+     "CAST(TRY_TO_TIMESTAMP(signup_date, 'yyyy-MM-dd') AS DATE) AS sd1",
+     "CAST(TRY_TO_TIMESTAMP(signup_date, 'dd.MM.yyyy') AS DATE) AS sd2",
+     "loyalty_tier"
+    ]
+   },
+   "inputs": [
+    "f_key"
+   ]
+  },
+  {
+   "id": "t_tier",
+   "template": "transform",
+   "desc": "formulas (nested if as CASE, tenure via diff(asDate(as_of), signup))",
+   "config": {
+    "expressions": [
+     "row_id",
+     "customer_id",
+     "first_name",
+     "country_iso",
+     "loyalty_tier",
+     "COALESCE(sd1, sd2) AS signup_date",
+     "CASE WHEN loyalty_tier = 'PLATINUM' THEN 4 WHEN loyalty_tier = 'GOLD' THEN 3 WHEN loyalty_tier = 'SILVER' THEN 2 ELSE 1 END AS tier_rank",
+     "CASE WHEN first_name = '' THEN 'Guest' ELSE first_name END || ' - ' || customer_id AS display_name",
+     "DATEDIFF(DATE'2026-11-30', COALESCE(sd1, sd2)) AS tenure_days",
+     "YEAR(COALESCE(sd1, sd2)) AS signup_year"
+    ]
+   },
+   "inputs": [
+    "t_country"
+   ]
+  },
+  {
+   "id": "topn_customer_latest",
+   "template": "sql",
+   "desc": "Top N: first 1 per customer_id, signup_date desc nulls last, row_id desc",
+   "config": {
+    "query": "SELECT row_id, customer_id, first_name, country_iso, signup_date, loyalty_tier, tier_rank, display_name, tenure_days, signup_year FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY signup_date DESC NULLS LAST, row_id DESC) AS rn FROM t_tier) WHERE rn = 1"
+   },
+   "inputs": [
+    "t_tier"
+   ]
+  },
+  {
+   "id": "out_crm_customers_dedup",
+   "template": "output",
+   "desc": "managed output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "crm_customers_dedup"
+   },
+   "inputs": [
+    "topn_customer_latest"
+   ]
+  }
+ ]
+}

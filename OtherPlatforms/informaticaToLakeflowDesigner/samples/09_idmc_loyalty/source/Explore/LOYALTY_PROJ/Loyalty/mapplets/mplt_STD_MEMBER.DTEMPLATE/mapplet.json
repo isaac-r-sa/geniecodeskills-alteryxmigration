@@ -1,0 +1,182 @@
+{
+  "@type": "mapplet",
+  "@version": "3.0",
+  "name": "mplt_STD_MEMBER",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "shared": true,
+  "description": "Standardize member attributes (shared with m_LO_MEMBER_MASKED and m_LO_MEMBER_SCD2)",
+  "inputs": [
+    "in_member"
+  ],
+  "outputs": [
+    "out_member"
+  ],
+  "transformations": [
+    {
+      "name": "EXP_STD",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "first_name",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "last_name",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "email",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "phone",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "card_pan",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "postal_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "country_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "status",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "enrolled_date",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "updated_at",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "UPPER(LTRIM(RTRIM(member_id)))"
+        },
+        {
+          "name": "first_name",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "INITCAP(LTRIM(RTRIM(first_name)))"
+        },
+        {
+          "name": "last_name",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "INITCAP(LTRIM(RTRIM(last_name)))"
+        },
+        {
+          "name": "email",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(LENGTH(LTRIM(RTRIM(email))) = 0 OR ISNULL(email), NULL, LOWER(LTRIM(RTRIM(email))))"
+        },
+        {
+          "name": "phone",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(LENGTH(LTRIM(RTRIM(phone))) = 0, NULL, LTRIM(RTRIM(phone)))"
+        },
+        {
+          "name": "card_pan",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(LENGTH(LTRIM(RTRIM(card_pan))) = 0, NULL, LTRIM(RTRIM(card_pan)))"
+        },
+        {
+          "name": "postal_code",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "LTRIM(RTRIM(postal_code))"
+        },
+        {
+          "name": "country_code",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(ISNULL(country_code), 'DE', UPPER(LTRIM(RTRIM(country_code))))"
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "UPPER(LTRIM(RTRIM(tier_code)))"
+        },
+        {
+          "name": "status",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "UPPER(LTRIM(RTRIM(status)))"
+        },
+        {
+          "name": "enrolled_date",
+          "datatype": "date/time",
+          "portType": "OUTPUT",
+          "expression": "enrolled_date"
+        },
+        {
+          "name": "updated_at",
+          "datatype": "date/time",
+          "portType": "OUTPUT",
+          "expression": "updated_at"
+        }
+      ],
+      "properties": {}
+    }
+  ],
+  "links": [],
+  "inputPorts": [
+    "member_id",
+    "first_name",
+    "last_name",
+    "email",
+    "phone",
+    "card_pan",
+    "postal_code",
+    "country_code",
+    "tier_code",
+    "status",
+    "enrolled_date",
+    "updated_at"
+  ]
+}

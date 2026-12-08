@@ -1,0 +1,42 @@
+{
+  "type": "UploadedFiles",
+  "managed": false,
+  "formatType": "csv",
+  "params": {
+    "connection": "upload",
+    "filesSelection": "watchlist.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "watch_id",
+        "type": "string"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "address",
+        "type": "string"
+      },
+      {
+        "name": "risk_flag",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "style": "excel",
+    "charset": "utf8",
+    "skipRowsBeforeHeader": 0,
+    "parseHeaderRow": true
+  }
+}

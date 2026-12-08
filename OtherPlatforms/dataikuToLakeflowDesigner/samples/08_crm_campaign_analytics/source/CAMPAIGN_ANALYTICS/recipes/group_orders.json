@@ -1,0 +1,66 @@
+{
+  "type": "grouping",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "conversions_clean",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "customer_orders",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "keys": [
+      "customer_id"
+    ],
+    "globalCount": true,
+    "custom": [
+      {
+        "name": "first_amount",
+        "fn": "FIRST",
+        "column": "order_amount",
+        "orderBy": [
+          "order_ts",
+          "order_id"
+        ]
+      },
+      {
+        "name": "last_order_id",
+        "fn": "LAST",
+        "column": "order_id",
+        "orderBy": [
+          "order_ts",
+          "order_id"
+        ]
+      },
+      {
+        "name": "order_ids",
+        "fn": "CONCAT",
+        "column": "order_id",
+        "separator": ",",
+        "orderBy": [
+          "order_ts",
+          "order_id"
+        ]
+      }
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

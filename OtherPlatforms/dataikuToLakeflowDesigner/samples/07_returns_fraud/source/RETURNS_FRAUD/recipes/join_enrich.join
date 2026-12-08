@@ -1,0 +1,189 @@
+{
+  "virtualInputs": [
+    {
+      "index": 0
+    },
+    {
+      "index": 1
+    },
+    {
+      "index": 2
+    },
+    {
+      "index": 3
+    }
+  ],
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "INNER",
+      "on": [
+        {
+          "column1": {
+            "name": "reason_code",
+            "table": 0
+          },
+          "column2": {
+            "name": "code",
+            "table": 1
+          },
+          "type": "EQ"
+        }
+      ]
+    },
+    {
+      "table1": 0,
+      "table2": 2,
+      "type": "LEFT",
+      "on": [
+        {
+          "column1": {
+            "name": "customer_id",
+            "table": 0
+          },
+          "column2": {
+            "name": "customer_id",
+            "table": 2
+          },
+          "type": "EQ"
+        },
+        {
+          "column1": {
+            "name": "customer_name",
+            "table": 0
+          },
+          "column2": {
+            "name": "last_name",
+            "table": 2
+          },
+          "type": "CONTAINS"
+        }
+      ]
+    },
+    {
+      "table1": 0,
+      "table2": 3,
+      "type": "RIGHT",
+      "on": [
+        {
+          "column1": {
+            "name": "purchase_store_id",
+            "table": 0
+          },
+          "column2": {
+            "name": "store_id",
+            "table": 3
+          },
+          "type": "EQ"
+        }
+      ]
+    }
+  ],
+  "selectedColumns": [
+    {
+      "name": "return_id",
+      "table": 0
+    },
+    {
+      "name": "reason_item",
+      "table": 0
+    },
+    {
+      "name": "return_source",
+      "table": 0
+    },
+    {
+      "name": "purchase_id",
+      "table": 0
+    },
+    {
+      "name": "customer_id",
+      "table": 0
+    },
+    {
+      "name": "purchase_store_id",
+      "table": 0
+    },
+    {
+      "name": "store_id",
+      "table": 0
+    },
+    {
+      "name": "return_ts",
+      "table": 0
+    },
+    {
+      "name": "refund_amount",
+      "table": 0
+    },
+    {
+      "name": "reason_code",
+      "table": 0
+    },
+    {
+      "name": "return_lat",
+      "table": 0
+    },
+    {
+      "name": "return_lon",
+      "table": 0
+    },
+    {
+      "name": "store_distance_km",
+      "table": 0
+    },
+    {
+      "name": "within_5km",
+      "table": 0
+    },
+    {
+      "name": "watch_id",
+      "table": 0
+    },
+    {
+      "name": "fuzzy_hit",
+      "table": 0
+    },
+    {
+      "name": "device_family",
+      "table": 0
+    },
+    {
+      "name": "ip_country",
+      "table": 0
+    },
+    {
+      "name": "pl_reason_code_R03",
+      "table": 0
+    },
+    {
+      "name": "hub_distance_km",
+      "table": 0
+    },
+    {
+      "name": "geo_class",
+      "table": 0
+    },
+    {
+      "name": "description_last",
+      "table": 1,
+      "alias": "reason_text"
+    },
+    {
+      "name": "segment",
+      "table": 2,
+      "alias": "cust_segment"
+    },
+    {
+      "name": "region",
+      "table": 3,
+      "alias": "store_region"
+    }
+  ],
+  "computedColumns": [],
+  "postFilter": {
+    "enabled": true,
+    "formula": "isNotBlank(return_id)"
+  }
+}

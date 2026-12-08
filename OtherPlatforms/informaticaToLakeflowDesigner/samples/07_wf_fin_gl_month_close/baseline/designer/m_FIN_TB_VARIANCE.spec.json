@@ -1,0 +1,477 @@
+{
+ "name": "m_FIN_TB_VARIANCE",
+ "readme": "## m_FIN_TB_VARIANCE (s_m_FIN_TB_VARIANCE)\nActual vs budget full outer join, DECODE(TRUE) status, Rank top 3 with ties, Java transformation (IBAN mod-97) as an inline custom operator, SQL transformation for the company balance check.",
+ "nodes": [
+  {
+   "id": "src_fact",
+   "template": "source",
+   "desc": "FACT_GL_BALANCE (after m_FIN_FACT_GL_BALANCE)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.fact_gl_balance"
+    }
+   }
+  },
+  {
+   "id": "agg_actual",
+   "template": "aggregate",
+   "desc": "AGG_ACTUAL_PERIOD",
+   "inputs": [
+    "src_fact"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "company_code",
+      "type": "expr"
+     },
+     {
+      "expr": "account_code",
+      "type": "expr"
+     },
+     {
+      "expr": "account_type",
+      "type": "expr"
+     },
+     {
+      "expr": "fiscal_period",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "period_amount_usd",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "actual_usd"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_budget",
+   "template": "source",
+   "desc": "STG_BUDGET_LINE",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.stg_budget_line"
+    }
+   }
+  },
+  {
+   "id": "agg_budget",
+   "template": "aggregate",
+   "desc": "AGG_BUDGET_PERIOD",
+   "inputs": [
+    "src_budget"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "company_code",
+      "type": "expr"
+     },
+     {
+      "expr": "account_code",
+      "type": "expr"
+     },
+     {
+      "expr": "fiscal_period",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "budget_amount",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "budget_usd"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jnr_actual_budget",
+   "template": "join",
+   "desc": "JNR_ACTUAL_BUDGET: full outer join",
+   "inputs": [
+    "agg_actual",
+    "agg_budget"
+   ],
+   "config": {
+    "join_type": "full",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "company_code",
+        "right": "company_code"
+       },
+       {
+        "left": "account_code",
+        "right": "account_code"
+       },
+       {
+        "left": "fiscal_period",
+        "right": "fiscal_period"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "company_code",
+        "alias": "b_company_code"
+       },
+       {
+        "column": "account_code",
+        "alias": "b_account_code"
+       },
+       {
+        "column": "fiscal_period",
+        "alias": "b_fiscal_period"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_variance",
+   "template": "prepare",
+   "desc": "EXP_VARIANCE_STATUS: keys coalesced (full join), COALESCE for variance, DECODE(TRUE) as CASE",
+   "inputs": [
+    "jnr_actual_budget"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_variance_0",
+      "enabled": true,
+      "target": "company_code",
+      "expression": "COALESCE(company_code, b_company_code)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_variance_1",
+      "enabled": true,
+      "target": "account_code",
+      "expression": "COALESCE(account_code, b_account_code)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_variance_2",
+      "enabled": true,
+      "target": "fiscal_period",
+      "expression": "COALESCE(fiscal_period, b_fiscal_period)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_variance_3",
+      "enabled": true,
+      "target": "account_type",
+      "expression": "COALESCE(account_type, 'UNKNOWN')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_variance_4",
+      "enabled": true,
+      "target": "variance_usd",
+      "expression": "COALESCE(actual_usd, 0) - COALESCE(budget_usd, 0)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_variance_5",
+      "enabled": true,
+      "target": "variance_status",
+      "expression": "CASE WHEN budget_usd IS NULL THEN 'NO_BUDGET' WHEN ABS(COALESCE(actual_usd, 0) - COALESCE(budget_usd, 0)) < 1000 THEN 'ON_PLAN' WHEN COALESCE(actual_usd, 0) - COALESCE(budget_usd, 0) > 0 THEN 'OVER' ELSE 'UNDER' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_dim_company",
+   "template": "source",
+   "desc": "DIM_COMPANY_SRC (bank IBAN for the Java check)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.dim_company"
+    }
+   }
+  },
+  {
+   "id": "jn_company_iban",
+   "template": "join",
+   "desc": "bank IBAN per company",
+   "inputs": [
+    "exp_variance",
+    "src_dim_company"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "company_code",
+        "right": "company_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "company_code",
+        "alias": "cmp_code"
+       },
+       {
+        "column": "company_name",
+        "alias": "cmp_name"
+       },
+       {
+        "column": "local_ccy",
+        "alias": "cmp_ccy"
+       },
+       {
+        "column": "bank_iban",
+        "alias": "bank_iban"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "java_iban_check",
+   "template": "inline_udo",
+   "udo": "fin_iban_check",
+   "desc": "JAVA_IBAN_CHECK (Java transformation -> inline custom operator)",
+   "inputs": [
+    "jn_company_iban"
+   ],
+   "config": {
+    "columns": "BANK_IBAN"
+   }
+  },
+  {
+   "id": "rnk_variance",
+   "template": "sql",
+   "desc": "RNK_VARIANCE: RANK ties share an index; ROW_NUMBER for the top-3 cut",
+   "config": {
+    "query": "SELECT company_code, account_code, account_type, fiscal_period, actual_usd, budget_usd, variance_usd, variance_status,\n                  bank_iban_valid,\n                  RANK() OVER (PARTITION BY company_code ORDER BY variance_usd DESC) AS rank_index,\n                  ROW_NUMBER() OVER (PARTITION BY company_code ORDER BY variance_usd DESC, account_code, fiscal_period) AS rn\n             FROM java_iban_check"
+   },
+   "inputs": [
+    "java_iban_check"
+   ]
+  },
+  {
+   "id": "flt_top3",
+   "template": "filter",
+   "desc": "Rank Top 3 per company",
+   "inputs": [
+    "rnk_variance"
+   ],
+   "config": {
+    "condition": "rn <= 3",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "rn <= 3"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_top",
+   "template": "transform",
+   "desc": "TOP_VARIANCE_RANK columns",
+   "inputs": [
+    "flt_top3"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "account_type"
+     },
+     {
+      "column": "fiscal_period"
+     },
+     {
+      "column": "actual_usd"
+     },
+     {
+      "column": "budget_usd"
+     },
+     {
+      "column": "variance_usd"
+     },
+     {
+      "column": "variance_status"
+     },
+     {
+      "column": "bank_iban_valid"
+     },
+     {
+      "column": "rank_index"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_top",
+   "template": "output",
+   "desc": "TOP_VARIANCE_RANK",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "top_variance_rank",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_top"
+   ]
+  },
+  {
+   "id": "sel_tb",
+   "template": "transform",
+   "desc": "TRIAL_BALANCE_VARIANCE columns",
+   "inputs": [
+    "rnk_variance"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "account_type"
+     },
+     {
+      "column": "fiscal_period"
+     },
+     {
+      "column": "actual_usd"
+     },
+     {
+      "column": "budget_usd"
+     },
+     {
+      "column": "variance_usd"
+     },
+     {
+      "column": "variance_status"
+     },
+     {
+      "column": "bank_iban_valid"
+     },
+     {
+      "column": "rank_index"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_tb",
+   "template": "output",
+   "desc": "TRIAL_BALANCE_VARIANCE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "trial_balance_variance",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_tb"
+   ]
+  },
+  {
+   "id": "sql_tb_company_check",
+   "template": "sql",
+   "desc": "SQL transformation SQL_TB_COMPANY_CHECK",
+   "config": {
+    "query": "SELECT company_code, ROUND(SUM(COALESCE(actual_usd, 0)), 2) AS sum_actual_usd,\n                  CASE WHEN ABS(ROUND(SUM(COALESCE(actual_usd, 0)), 2)) < 0.01 THEN 'BALANCED' ELSE 'OUT_OF_BALANCE' END AS balance_check\n             FROM rnk_variance GROUP BY company_code"
+   },
+   "inputs": [
+    "rnk_variance"
+   ]
+  },
+  {
+   "id": "out_tb_check",
+   "template": "output",
+   "desc": "TB_COMPANY_CHECK",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "tb_company_check",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sql_tb_company_check"
+   ]
+  }
+ ],
+ "inline_udos": {
+  "fin_iban_check": {
+   "description": "Java transformation JAVA_IBAN_CHECK: ISO 13616 mod-97 check",
+   "properties": {
+    "columns": {
+     "type": "string",
+     "title": "Columns",
+     "default": "BANK_IBAN"
+    }
+   },
+   "code": "def run(config, inputs, spark):\n    \"\"\"Informatica Java transformation JAVA_IBAN_CHECK: ISO 13616 mod-97 check of BANK_IBAN -> BANK_IBAN_VALID (Y/N).\n    Empty / NULL IBAN -> N (no IBAN, e.g. US).\"\"\"\n    from pyspark.sql import functions as F\n    from pyspark.sql.types import StringType\n\n    def _ok(s):\n        if s is None or len(s.strip()) < 5:\n            return \"N\"\n        s = s.replace(\" \", \"\")\n        num = \"\".join(str(int(c, 36)) for c in s[4:] + s[:4])\n        return \"Y\" if int(num) % 97 == 1 else \"N\"\n\n    _ok_udf = F.udf(_ok, StringType())\n    df = inputs[\"data\"]\n    return {\"data\": df.withColumn(\"bank_iban_valid\", _ok_udf(F.col(\"bank_iban\")))}\n"
+  }
+ }
+}

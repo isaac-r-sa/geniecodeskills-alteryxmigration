@@ -1,0 +1,260 @@
+{
+ "name": "m_LO_MEMBER_MASKED",
+ "readme": "## m_LO_MEMBER_MASKED (fixed)\nIDMC mapping m_LO_MEMBER_MASKED. See LEARNINGS.md.",
+ "nodes": [
+  {
+   "id": "src_MEMBERS",
+   "template": "source",
+   "desc": "src_members",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.src_members"
+    }
+   }
+  },
+  {
+   "id": "mplt_std",
+   "template": "prepare",
+   "desc": "mplt_STD_MEMBER (inlined, mplt_ prefix)",
+   "inputs": [
+    "src_MEMBERS"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "mplt_std_0",
+      "enabled": true,
+      "target": "member_id",
+      "expression": "UPPER(TRIM(member_id))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_1",
+      "enabled": true,
+      "target": "first_name",
+      "expression": "concat_ws('', transform(sequence(1, length(TRIM(first_name))), i -> CASE WHEN i = 1 OR NOT substr(TRIM(first_name), i-1, 1) RLIKE '[\\\\p{L}\\\\p{N}]' THEN upper(substr(TRIM(first_name), i, 1)) ELSE lower(substr(TRIM(first_name), i, 1)) END))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_2",
+      "enabled": true,
+      "target": "last_name",
+      "expression": "concat_ws('', transform(sequence(1, length(TRIM(last_name))), i -> CASE WHEN i = 1 OR NOT substr(TRIM(last_name), i-1, 1) RLIKE '[\\\\p{L}\\\\p{N}]' THEN upper(substr(TRIM(last_name), i, 1)) ELSE lower(substr(TRIM(last_name), i, 1)) END))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_3",
+      "enabled": true,
+      "target": "email",
+      "expression": "CASE WHEN LENGTH(TRIM(email)) = 0 OR email IS NULL THEN NULL ELSE LOWER(TRIM(email)) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_4",
+      "enabled": true,
+      "target": "phone",
+      "expression": "CASE WHEN LENGTH(TRIM(phone)) = 0 THEN NULL ELSE TRIM(phone) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_5",
+      "enabled": true,
+      "target": "card_pan",
+      "expression": "CASE WHEN LENGTH(TRIM(card_pan)) = 0 THEN NULL ELSE TRIM(card_pan) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_6",
+      "enabled": true,
+      "target": "postal_code",
+      "expression": "TRIM(postal_code)"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_7",
+      "enabled": true,
+      "target": "country_code",
+      "expression": "CASE WHEN country_code IS NULL THEN 'DE' ELSE UPPER(TRIM(country_code)) END"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_8",
+      "enabled": true,
+      "target": "tier_code",
+      "expression": "UPPER(TRIM(tier_code))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_9",
+      "enabled": true,
+      "target": "status",
+      "expression": "UPPER(TRIM(status))"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_10",
+      "enabled": true,
+      "target": "enrolled_date",
+      "expression": "CAST(enrolled_date AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "mplt_std_11",
+      "enabled": true,
+      "target": "updated_at",
+      "expression": "CAST(updated_at AS TIMESTAMP)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "srt_first_row",
+   "template": "unique",
+   "desc": "SRT_MEMBER + EXP_FIRST_ROW + FIL_FIRST_ROW (keep latest row per member) as Unique (skill Step 2: Sorter/Unique)",
+   "inputs": [
+    "mplt_std"
+   ],
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "member_id"
+    ],
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "updated_at",
+       "type": "expr"
+      },
+      "sortBy": "DESC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "as_of_mem",
+   "template": "sql",
+   "desc": "AS_OF from lo_run_control (taskflow input parameter)",
+   "inputs": [
+    "srt_first_row"
+   ],
+   "config": {
+    "query": "SELECT s.*, (SELECT MAX(as_of) FROM daphnedemos_catalog.mig_cx_infa_03.lo_run_control) AS as_of FROM srt_first_row s"
+   }
+  },
+  {
+   "id": "mask",
+   "template": "prepare",
+   "desc": "DDP_MASK (Data Masking -> prepare formulas, skill Step 2) + EXP_MEMBER_OUT",
+   "inputs": [
+    "as_of_mem"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "mask_0",
+      "enabled": true,
+      "target": "email",
+      "expression": "CASE WHEN email IS NULL THEN NULL ELSE CONCAT(LEFT(email, 1), '***@', SUBSTRING_INDEX(email, '@', -1)) END"
+     },
+     {
+      "type": "formula",
+      "id": "mask_1",
+      "enabled": true,
+      "target": "phone",
+      "expression": "CASE WHEN LENGTH(REGEXP_REPLACE(phone, '[^0-9]', '')) >= 4 THEN CONCAT('***-***-', RIGHT(REGEXP_REPLACE(phone, '[^0-9]', ''), 4)) ELSE NULL END"
+     },
+     {
+      "type": "formula",
+      "id": "mask_2",
+      "enabled": true,
+      "target": "card_pan",
+      "expression": "CASE WHEN card_pan IS NULL THEN NULL ELSE CONCAT('**** **** **** ', RIGHT(REGEXP_REPLACE(card_pan, '\\\\s', ''), 4)) END"
+     },
+     {
+      "type": "formula",
+      "id": "mask_3",
+      "enabled": true,
+      "target": "loyalty_years",
+      "expression": "CAST(FLOOR(MONTHS_BETWEEN(as_of, enrolled_date) / 12) AS INT)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_masked",
+   "template": "transform",
+   "desc": "dynamic rule prefix_* (strings -> mem_): NOT in skill; expanded by hand",
+   "inputs": [
+    "mask"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "member_id",
+      "alias": "mem_member_id"
+     },
+     {
+      "column": "first_name",
+      "alias": "mem_first_name"
+     },
+     {
+      "column": "last_name",
+      "alias": "mem_last_name"
+     },
+     {
+      "column": "email",
+      "alias": "mem_email"
+     },
+     {
+      "column": "phone",
+      "alias": "mem_phone"
+     },
+     {
+      "column": "card_pan",
+      "alias": "mem_card"
+     },
+     {
+      "column": "postal_code",
+      "alias": "mem_postal_code"
+     },
+     {
+      "column": "country_code",
+      "alias": "mem_country_code"
+     },
+     {
+      "column": "status",
+      "alias": "mem_status"
+     },
+     {
+      "column": "tier_code",
+      "alias": "mem_tier_code"
+     },
+     {
+      "column": "enrolled_date"
+     },
+     {
+      "column": "loyalty_years"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_masked",
+   "template": "output",
+   "desc": "TGT_lo_member_masked",
+   "inputs": [
+    "tgt_masked"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_member_masked",
+    "write_mode": "overwrite"
+   }
+  }
+ ]
+}

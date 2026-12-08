@@ -1,0 +1,28 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "maxProcessedMemTableBytes": -1,
+  "steps": [
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ArrayFolder",
+      "params": {
+        "column": "pl_reasons",
+        "outputColumn": "reason_code",
+        "indexColumn": "reason_item",
+        "indexBase": 1,
+        "dropNulls": false
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

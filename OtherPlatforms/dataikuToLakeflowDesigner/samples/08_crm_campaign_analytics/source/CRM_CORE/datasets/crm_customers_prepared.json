@@ -1,0 +1,55 @@
+{
+  "type": "Filesystem",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "managed_hdfs",
+    "path": "crm_customers_prepared"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "row_id",
+        "type": "bigint"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "first_name",
+        "type": "string"
+      },
+      {
+        "name": "country_iso",
+        "type": "string"
+      },
+      {
+        "name": "signup_date",
+        "type": "date"
+      },
+      {
+        "name": "loyalty_tier",
+        "type": "string"
+      },
+      {
+        "name": "tier_rank",
+        "type": "int"
+      },
+      {
+        "name": "display_name",
+        "type": "string"
+      },
+      {
+        "name": "tenure_days",
+        "type": "int"
+      },
+      {
+        "name": "signup_year",
+        "type": "int"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": []
+}

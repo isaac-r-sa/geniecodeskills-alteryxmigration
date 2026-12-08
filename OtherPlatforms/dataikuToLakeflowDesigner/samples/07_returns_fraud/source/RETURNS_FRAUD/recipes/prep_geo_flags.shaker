@@ -1,0 +1,51 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "maxProcessedMemTableBytes": -1,
+  "steps": [
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "column": "fuzzy_hit",
+        "expression": "if(isBlank(watch_id), \"N\", \"Y\")"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "column": "within_5km",
+        "expression": "if(isBlank(store_distance_km) || store_distance_km > 5, \"N\", \"Y\")"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "RoundProcessor",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "store_distance_km"
+        ],
+        "mode": "ROUND",
+        "places": 3
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

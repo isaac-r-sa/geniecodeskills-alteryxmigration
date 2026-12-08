@@ -1,0 +1,19 @@
+{
+  "orders": [
+    {
+      "column": "sale_ts",
+      "desc": false
+    },
+    {
+      "column": "order_id",
+      "desc": false
+    },
+    {
+      "column": "line_no",
+      "desc": false
+    }
+  ],
+  "preFilter": {
+    "enabled": false
+  }
+}

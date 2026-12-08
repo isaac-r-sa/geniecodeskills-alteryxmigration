@@ -1,0 +1,14 @@
+{
+  "projectKey": "CAMPAIGN_ANALYTICS",
+  "projectName": "Campaign analytics (consumer)",
+  "flowZones": [
+    {
+      "id": "zone_campaign",
+      "name": "Campaign"
+    },
+    {
+      "id": "zone_attr",
+      "name": "Attribution"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "@type": "mappingTask",
+  "name": "mt_load_events",
+  "mapping": "m_LO_EVENTS_FLATTEN",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "runtimeEnvironment": "Serverless_Loyalty_Prod",
+  "agentGroup": "serverless",
+  "inOutParameters": [
+    {
+      "name": "$$LastRunTime",
+      "value": "2026-10-31 00:00:00",
+      "persisted": true
+    }
+  ],
+  "inputParameters": [],
+  "sessionOptions": {
+    "targetTruncate": false,
+    "errorHandling": "Ignore",
+    "stopOnErrorRows": 0
+  },
+  "preSQL": [],
+  "postSQL": [],
+  "createdBy": "daphne.koch"
+}

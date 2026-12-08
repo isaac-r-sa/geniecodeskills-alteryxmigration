@@ -1,0 +1,450 @@
+{
+ "name": "m_FIN_INTERCO_ELIM",
+ "readme": "## m_FIN_INTERCO_ELIM (s_m_FIN_INTERCO_ELIM)\nSelf-join of STG_GL_JOURNAL_LINE (two instances), inner join on doc + mirrored companies, union with manual adjustments.\n\nTRANSACTION_CONTROL (commit per company code, TC_COMMIT_PER_COMPANY): NOT converted. Delta writes are atomic per operator; the output is one overwrite. Semantic difference: a mid-run failure leaves no partial company commits.",
+ "nodes": [
+  {
+   "id": "src_ic_recv",
+   "template": "source",
+   "desc": "SQ_IC_RECEIVABLE (self-join instance 1)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.stg_gl_journal_line"
+    }
+   }
+  },
+  {
+   "id": "flt_ic_recv",
+   "template": "filter",
+   "desc": "account 19900100 with counterparty",
+   "inputs": [
+    "src_ic_recv"
+   ],
+   "config": {
+    "condition": "account_code = '19900100' AND counterparty_code IS NOT NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "account_code = '19900100' AND counterparty_code IS NOT NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "src_ic_pay",
+   "template": "source",
+   "desc": "SQ_IC_PAYABLE (self-join instance 2)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.stg_gl_journal_line"
+    }
+   }
+  },
+  {
+   "id": "flt_ic_pay",
+   "template": "filter",
+   "desc": "account 29900100 with counterparty",
+   "inputs": [
+    "src_ic_pay"
+   ],
+   "config": {
+    "condition": "account_code = '29900100' AND counterparty_code IS NOT NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "account_code = '29900100' AND counterparty_code IS NOT NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "jnr_ic_match",
+   "template": "join",
+   "desc": "JNR_IC_MATCH: doc, mirrored company pair, amounts sum to zero",
+   "inputs": [
+    "flt_ic_recv",
+    "flt_ic_pay"
+   ],
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "doc_no",
+        "right": "doc_no"
+       },
+       {
+        "left": "company_code",
+        "right": "counterparty_code"
+       },
+       {
+        "left": "counterparty_code",
+        "right": "company_code"
+       }
+      ],
+      "join_conditions": "t0.amount_eur + t1.amount_eur = 0"
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_ic_pairs",
+   "template": "transform",
+   "desc": "elimination pairs",
+   "inputs": [
+    "jnr_ic_match"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "doc_no",
+      "alias": "doc_no"
+     },
+     {
+      "column": "company_code",
+      "alias": "company_a"
+     },
+     {
+      "column": "counterparty_code",
+      "alias": "company_b"
+     },
+     {
+      "column": "amount_eur",
+      "alias": "amount_elim"
+     }
+    ]
+   }
+  },
+  {
+   "id": "prep_ic_pairs",
+   "template": "prepare",
+   "desc": "account and source flag",
+   "inputs": [
+    "sel_ic_pairs"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_prep_ic_pairs_0",
+      "enabled": true,
+      "target": "account_recv",
+      "expression": "'19900100'"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_ic_pairs_1",
+      "enabled": true,
+      "target": "source_flag",
+      "expression": "'AUTO'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jnr_ic_anti",
+   "template": "join",
+   "desc": "INTERCO_UNMATCHED: Normal join has no unmatched port -> LEFT join on the same keys, keep rows with no right match",
+   "inputs": [
+    "flt_ic_recv",
+    "flt_ic_pay"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "doc_no",
+        "right": "doc_no"
+       },
+       {
+        "left": "company_code",
+        "right": "counterparty_code"
+       },
+       {
+        "left": "counterparty_code",
+        "right": "company_code"
+       }
+      ],
+      "join_conditions": "t0.amount_eur + t1.amount_eur = 0"
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_ic_unmatched",
+   "template": "filter",
+   "desc": "anti-join: no right-side match",
+   "inputs": [
+    "jnr_ic_anti"
+   ],
+   "config": {
+    "condition": "right_doc_no IS NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "right_doc_no IS NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_unmatched",
+   "template": "transform",
+   "desc": "INTERCO_UNMATCHED",
+   "inputs": [
+    "flt_ic_unmatched"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "doc_no",
+      "alias": "doc_no"
+     },
+     {
+      "column": "company_code",
+      "alias": "company_code"
+     },
+     {
+      "column": "counterparty_code",
+      "alias": "counterparty_code"
+     },
+     {
+      "column": "amount_eur",
+      "alias": "amount_eur"
+     },
+     {
+      "column": "fiscal_period",
+      "alias": "fiscal_period"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_unmatched",
+   "template": "output",
+   "desc": "INTERCO_UNMATCHED",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "interco_unmatched",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_unmatched"
+   ]
+  },
+  {
+   "id": "src_interco_manual",
+   "template": "source",
+   "desc": "Manual intercompany adjustments (second input of UNN_IC_ELIM)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_interco_manual"
+    }
+   }
+  },
+  {
+   "id": "prep_manual",
+   "template": "prepare",
+   "desc": "manual adjustments to the elimination shape",
+   "inputs": [
+    "src_interco_manual"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_prep_manual_0",
+      "enabled": true,
+      "target": "doc_no",
+      "expression": "adj_doc_no"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_manual_1",
+      "enabled": true,
+      "target": "company_a",
+      "expression": "company_code"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_manual_2",
+      "enabled": true,
+      "target": "company_b",
+      "expression": "counterparty_code"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_manual_3",
+      "enabled": true,
+      "target": "account_recv",
+      "expression": "'19900100'"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_manual_4",
+      "enabled": true,
+      "target": "amount_elim",
+      "expression": "amount_eur"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_manual_5",
+      "enabled": true,
+      "target": "source_flag",
+      "expression": "'MANUAL'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_manual",
+   "template": "transform",
+   "desc": "union shape",
+   "inputs": [
+    "prep_manual"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "doc_no"
+     },
+     {
+      "column": "company_a"
+     },
+     {
+      "column": "company_b"
+     },
+     {
+      "column": "account_recv"
+     },
+     {
+      "column": "amount_elim"
+     },
+     {
+      "column": "source_flag"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_auto",
+   "template": "transform",
+   "desc": "union shape",
+   "inputs": [
+    "prep_ic_pairs"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "doc_no"
+     },
+     {
+      "column": "company_a"
+     },
+     {
+      "column": "company_b"
+     },
+     {
+      "column": "account_recv"
+     },
+     {
+      "column": "amount_elim"
+     },
+     {
+      "column": "source_flag"
+     }
+    ]
+   }
+  },
+  {
+   "id": "unn_ic_elim",
+   "template": "combine",
+   "desc": "UNN_IC_ELIM: AUTO_MATCH + MANUAL_ADJ",
+   "inputs": [
+    "sel_auto",
+    "sel_manual"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "out_interco",
+   "template": "output",
+   "desc": "FACT_INTERCO_ELIM",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "fact_interco_elim",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "unn_ic_elim"
+   ]
+  }
+ ]
+}

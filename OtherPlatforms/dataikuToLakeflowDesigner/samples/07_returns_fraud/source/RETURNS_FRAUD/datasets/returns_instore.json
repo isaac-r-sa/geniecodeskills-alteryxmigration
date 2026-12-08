@@ -1,0 +1,59 @@
+{
+  "type": "PostgreSQL",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "connection": "postgres_retail_dwh",
+    "mode": "table",
+    "schema": "returns",
+    "table": "instore_returns"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "return_id",
+        "type": "string"
+      },
+      {
+        "name": "purchase_id",
+        "type": "string"
+      },
+      {
+        "name": "store_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "customer_address",
+        "type": "string"
+      },
+      {
+        "name": "return_ts",
+        "type": "string"
+      },
+      {
+        "name": "refund_amount",
+        "type": "string"
+      },
+      {
+        "name": "reason_code",
+        "type": "string"
+      },
+      {
+        "name": "return_lat",
+        "type": "double"
+      },
+      {
+        "name": "return_lon",
+        "type": "double"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ]
+}

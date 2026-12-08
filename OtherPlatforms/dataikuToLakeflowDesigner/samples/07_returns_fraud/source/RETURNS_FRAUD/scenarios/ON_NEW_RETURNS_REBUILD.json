@@ -1,0 +1,55 @@
+{
+  "name": "Rebuild scores on new returns",
+  "type": "step_based",
+  "active": true,
+  "triggers": [
+    {
+      "type": "dataset_change",
+      "params": {
+        "datasetName": "returns_instore",
+        "minDelayBetweenBuildsSeconds": 900
+      }
+    },
+    {
+      "type": "sql_query",
+      "params": {
+        "connection": "postgres_retail_dwh",
+        "query": "SELECT COUNT(*) FROM returns.instore_returns WHERE return_ts >= now() - interval '1 hour'",
+        "triggerOnNonEmpty": true,
+        "triggerOnValueChange": false
+      }
+    }
+  ],
+  "params": {
+    "steps": [
+      {
+        "name": "rebuild_scores",
+        "type": "build_flowitem",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "returns_scored"
+            }
+          ],
+          "jobType": "RECURSIVE_BUILD"
+        }
+      },
+      {
+        "name": "check_scores",
+        "type": "check_dataset",
+        "params": {
+          "datasetName": "returns_scored",
+          "checks": [
+            {
+              "type": "recordCount",
+              "minValue": 1000,
+              "level": "WARNING"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "reporters": []
+}

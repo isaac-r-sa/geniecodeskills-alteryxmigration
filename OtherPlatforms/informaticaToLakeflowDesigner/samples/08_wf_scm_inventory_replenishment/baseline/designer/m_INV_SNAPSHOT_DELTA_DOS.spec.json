@@ -1,0 +1,500 @@
+{
+ "name": "m_INV_SNAPSHOT_DELTA_DOS",
+ "readme": "## m_INV_SNAPSHOT_DELTA_DOS (s_m_INV_SNAPSHOT_DELTA_DOS, wklt_INV_REPLEN)\nSelf-join today vs yesterday, master outer, variable ports.",
+ "nodes": [
+  {
+   "id": "src_inv_snapshot",
+   "template": "source",
+   "desc": "SRC INV_SNAPSHOT_STAGE (one source, three pipelines)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.inv_snapshot_stage"
+    }
+   }
+  },
+  {
+   "id": "srt_distinct",
+   "template": "unique",
+   "desc": "Sorter Distinct (all ports)",
+   "inputs": [
+    "src_inv_snapshot"
+   ],
+   "config": {
+    "unique_by_all_columns": true,
+    "columns": [],
+    "sort_expressions": []
+   }
+  },
+  {
+   "id": "flt_session_window",
+   "template": "filter",
+   "desc": "Session SQL override window (14 days)",
+   "inputs": [
+    "srt_distinct"
+   ],
+   "config": {
+    "condition": "snapshot_date BETWEEN DATE '2026-11-24' AND DATE '2026-12-07'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "snapshot_date BETWEEN DATE '2026-11-24' AND DATE '2026-12-07'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "flt_yesterday",
+   "template": "filter",
+   "desc": "Pipeline A: yesterday (master)",
+   "inputs": [
+    "flt_session_window"
+   ],
+   "config": {
+    "condition": "snapshot_date = DATE '2026-12-06'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "snapshot_date = DATE '2026-12-06'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "flt_today",
+   "template": "filter",
+   "desc": "Pipeline B: today (detail)",
+   "inputs": [
+    "flt_session_window"
+   ],
+   "config": {
+    "condition": "snapshot_date = DATE '2026-12-07'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "snapshot_date = DATE '2026-12-07'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_yesterday",
+   "template": "transform",
+   "desc": "Pipeline A ports: yest_qty",
+   "inputs": [
+    "flt_yesterday"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "sku_key",
+      "alias": "sku_key"
+     },
+     {
+      "column": "loc_code",
+      "alias": "loc_code"
+     },
+     {
+      "column": "on_hand_qty",
+      "alias": "yest_qty"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_today",
+   "template": "transform",
+   "desc": "Pipeline B ports: today_qty",
+   "inputs": [
+    "flt_today"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "sku_key",
+      "alias": "sku_key"
+     },
+     {
+      "column": "loc_code",
+      "alias": "loc_code"
+     },
+     {
+      "column": "on_hand_qty",
+      "alias": "today_qty"
+     }
+    ]
+   }
+  },
+  {
+   "id": "srt_yesterday",
+   "template": "sort",
+   "desc": "Sorted input master",
+   "inputs": [
+    "sel_yesterday"
+   ],
+   "config": {
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "sku_key",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "loc_code",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "srt_today",
+   "template": "sort",
+   "desc": "Sorted input detail",
+   "inputs": [
+    "sel_today"
+   ],
+   "config": {
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "sku_key",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "loc_code",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jnr_today_vs_yesterday",
+   "template": "join",
+   "desc": "JNR Sorted Input, Detail Outer (master = yesterday): keeps every master row",
+   "inputs": [
+    "srt_yesterday",
+    "srt_today"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "sku_key",
+        "right": "sku_key"
+       },
+       {
+        "left": "loc_code",
+        "right": "loc_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "sku_key",
+        "checked": false
+       },
+       {
+        "column": "loc_code",
+        "checked": false
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_dim_product",
+   "template": "source",
+   "desc": "SRC DIM_PRODUCT (master for the outer join)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.dim_product"
+    }
+   }
+  },
+  {
+   "id": "jnr_product_master_outer",
+   "template": "join",
+   "desc": "JNR Master Outer (master = DIM_PRODUCT): keeps every detail row",
+   "inputs": [
+    "jnr_today_vs_yesterday",
+    "src_dim_product"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "sku_key",
+        "right": "product_key"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "product_key",
+        "checked": false
+       },
+       {
+        "column": "category",
+        "checked": false
+       },
+       {
+        "column": "brand",
+        "checked": false
+       },
+       {
+        "column": "unit_cost",
+        "checked": false
+       },
+       {
+        "column": "upc",
+        "checked": false
+       },
+       {
+        "column": "status",
+        "checked": false
+       },
+       {
+        "column": "last_feed_seq",
+        "checked": false
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_delta",
+   "template": "prepare",
+   "desc": "EXP_DELTA",
+   "inputs": [
+    "jnr_product_master_outer"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_delta_0",
+      "enabled": true,
+      "target": "delta_qty",
+      "expression": "COALESCE(today_qty, 0) - yest_qty"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_delta_1",
+      "enabled": true,
+      "target": "missing_today_flag",
+      "expression": "CASE WHEN today_qty IS NULL THEN 'Y' ELSE 'N' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_delta",
+   "template": "transform",
+   "desc": "TGT INV_DELTA_DAILY",
+   "inputs": [
+    "exp_delta"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "sku_key"
+     },
+     {
+      "column": "loc_code"
+     },
+     {
+      "column": "product_name"
+     },
+     {
+      "column": "yest_qty"
+     },
+     {
+      "column": "today_qty"
+     },
+     {
+      "column": "delta_qty"
+     },
+     {
+      "column": "missing_today_flag"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_inv_delta_daily",
+   "template": "output",
+   "desc": "INV_DELTA_DAILY",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "inv_delta_daily",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_delta"
+   ]
+  },
+  {
+   "id": "srt_history",
+   "template": "sort",
+   "desc": "Pipeline C: full history sorted for the variable ports",
+   "inputs": [
+    "srt_distinct"
+   ],
+   "config": {
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "sku_key",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "loc_code",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "snapshot_date",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_dos_variables",
+   "template": "sql",
+   "desc": "EXP_DOS_VARIABLES as window functions (previous snapshot per SKU+location; OOS streak resets when stock > 0)",
+   "config": {
+    "query": "WITH base AS (\n  SELECT sku_key, loc_code, snapshot_date, on_hand_qty,\n         LAG(on_hand_qty) OVER (PARTITION BY sku_key, loc_code ORDER BY snapshot_date) AS prev_qty,\n         SUM(CASE WHEN on_hand_qty > 0 THEN 1 ELSE 0 END) OVER (PARTITION BY sku_key, loc_code ORDER BY snapshot_date\n                                                             ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS grp\n  FROM srt_history),\ncalc AS (\n  SELECT *, CASE WHEN prev_qty IS NOT NULL AND prev_qty > on_hand_qty THEN prev_qty - on_hand_qty ELSE 0 END AS consumed_qty,\n         ROW_NUMBER() OVER (PARTITION BY sku_key, loc_code, grp ORDER BY snapshot_date) AS rn\n  FROM base)\nSELECT sku_key, loc_code, snapshot_date, on_hand_qty, consumed_qty,\n       CASE WHEN consumed_qty > 0 THEN ROUND(CAST(on_hand_qty AS DECIMAL(18,4)) / consumed_qty, 2) END AS days_of_supply,\n       CASE WHEN on_hand_qty <= 0 THEN rn - CASE WHEN grp = 0 THEN 0 ELSE 1 END ELSE 0 END AS oos_streak\nFROM calc"
+   },
+   "inputs": [
+    "srt_history"
+   ]
+  },
+  {
+   "id": "sel_dos",
+   "template": "transform",
+   "desc": "TGT INV_DOS_OOS",
+   "inputs": [
+    "exp_dos_variables"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "sku_key"
+     },
+     {
+      "column": "loc_code"
+     },
+     {
+      "column": "snapshot_date"
+     },
+     {
+      "column": "on_hand_qty"
+     },
+     {
+      "column": "consumed_qty"
+     },
+     {
+      "column": "days_of_supply"
+     },
+     {
+      "column": "oos_streak"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_inv_dos_oos",
+   "template": "output",
+   "desc": "INV_DOS_OOS",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "inv_dos_oos",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_dos"
+   ]
+  }
+ ]
+}

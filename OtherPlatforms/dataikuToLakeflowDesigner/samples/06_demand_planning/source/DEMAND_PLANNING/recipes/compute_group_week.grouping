@@ -1,0 +1,121 @@
+{
+  "keys": [
+    {
+      "column": "sku_num"
+    },
+    {
+      "column": "store_code"
+    },
+    {
+      "column": "week_start"
+    }
+  ],
+  "globalCount": true,
+  "countColumnName": "count",
+  "values": [
+    {
+      "column": "net_amount",
+      "type": "double",
+      "sum": true,
+      "avg": true,
+      "min": false,
+      "max": false,
+      "count": false,
+      "countDistinct": false,
+      "first": false,
+      "last": false,
+      "concat": false,
+      "stddev": true
+    },
+    {
+      "column": "qty",
+      "type": "int",
+      "sum": true,
+      "avg": false,
+      "min": true,
+      "max": true,
+      "count": false,
+      "countDistinct": false,
+      "first": false,
+      "last": false,
+      "concat": false,
+      "stddev": false
+    },
+    {
+      "column": "unit_price",
+      "type": "double",
+      "sum": false,
+      "avg": false,
+      "min": false,
+      "max": false,
+      "count": false,
+      "countDistinct": false,
+      "first": true,
+      "last": false,
+      "concat": false,
+      "stddev": false
+    },
+    {
+      "column": "channel",
+      "type": "string",
+      "sum": false,
+      "avg": false,
+      "min": false,
+      "max": false,
+      "count": false,
+      "countDistinct": false,
+      "first": false,
+      "last": true,
+      "concat": false,
+      "stddev": false
+    },
+    {
+      "column": "order_id",
+      "type": "string",
+      "sum": false,
+      "avg": false,
+      "min": false,
+      "max": false,
+      "count": false,
+      "countDistinct": true,
+      "first": false,
+      "last": false,
+      "concat": false,
+      "stddev": false
+    },
+    {
+      "column": "promo_code",
+      "type": "string",
+      "sum": false,
+      "avg": false,
+      "min": false,
+      "max": false,
+      "count": false,
+      "countDistinct": false,
+      "first": false,
+      "last": false,
+      "concat": true,
+      "stddev": false,
+      "concatSeparator": "|"
+    }
+  ],
+  "preFilter": {
+    "enabled": false
+  },
+  "postFilter": {
+    "enabled": true,
+    "expression": "net_amount_sum > 0"
+  },
+  "computedColumns": [
+    {
+      "name": "has_promo",
+      "expression": "if(promo_code_concat == 'NONE', 0, 1)",
+      "type": "int"
+    },
+    {
+      "name": "net_per_unit",
+      "expression": "if(qty_sum == 0, 0, net_amount_sum / qty_sum)",
+      "type": "double"
+    }
+  ]
+}

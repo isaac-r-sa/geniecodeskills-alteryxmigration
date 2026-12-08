@@ -1,0 +1,60 @@
+{
+  "type": "sql_script",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "conversions_clean",
+          "deps": []
+        },
+        {
+          "ref": "crm_rfm",
+          "deps": []
+        },
+        {
+          "ref": "campaign_treated",
+          "deps": []
+        },
+        {
+          "ref": "campaign_control",
+          "deps": []
+        },
+        {
+          "ref": "campaign_calendar",
+          "deps": []
+        },
+        {
+          "ref": "attribution_touch_de",
+          "deps": []
+        },
+        {
+          "ref": "attribution_touch_at",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "campaign_uplift",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "connection": "redshift_campaign",
+    "variables": {
+      "attribution_window_days": "${attribution_window_days}"
+    }
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 2
+  }
+}

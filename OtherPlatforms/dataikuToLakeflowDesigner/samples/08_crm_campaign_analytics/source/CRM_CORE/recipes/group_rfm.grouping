@@ -1,0 +1,45 @@
+{
+  "keys": [
+    {
+      "column": "customer_id"
+    },
+    {
+      "column": "country_iso"
+    }
+  ],
+  "globalCount": true,
+  "values": [
+    {
+      "column": "txn_date",
+      "sum": false,
+      "max": true
+    },
+    {
+      "column": "amount_eur",
+      "sum": true,
+      "avg": true
+    },
+    {
+      "column": "amount_eur_running",
+      "max": true
+    },
+    {
+      "column": "store_id",
+      "countDistinct": true
+    },
+    {
+      "column": "is_refund",
+      "sum": true
+    },
+    {
+      "column": "txn_date_lagdiff1",
+      "avg": true
+    }
+  ],
+  "preFilter": {
+    "enabled": false
+  },
+  "postFilter": {
+    "enabled": false
+  }
+}

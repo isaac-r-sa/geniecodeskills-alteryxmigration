@@ -1,0 +1,48 @@
+{
+  "run_name": "dku_01_demand baseline (skill as-is)",
+  "tasks": [
+    {
+      "task_key": "z1_clean",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/baseline/z1_clean.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "z2_features",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/baseline/z2_features.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "z1_clean"
+        }
+      ]
+    },
+    {
+      "task_key": "check_weekly_features",
+      "depends_on": [
+        {
+          "task_key": "z2_features"
+        }
+      ],
+      "sql_task": {
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/baseline/checks/weekly_checks.sql",
+          "source": "WORKSPACE"
+        },
+        "warehouse_id": "2070ab597ea5159d"
+      }
+    },
+    {
+      "task_key": "z3_publish",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_01_demand/baseline/z3_publish.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "check_weekly_features"
+        }
+      ]
+    }
+  ]
+}

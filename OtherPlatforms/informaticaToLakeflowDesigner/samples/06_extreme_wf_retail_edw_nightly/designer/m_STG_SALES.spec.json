@@ -1,0 +1,1500 @@
+{
+ "name": "m_STG_SALES",
+ "readme": "## m_STG_SALES (wf_RETAIL_EDW_NIGHTLY > wklt_STAGE_AND_DIMS)\nUnion of 3 feeds, Master Outer join with lines, effective-dated product lookup (Use Last Value), 4 unconnected FX lookups, DQ Router (overlapping error groups, DEFAULT = Filter Excluded).\n**MANUAL**: SETMAXVARIABLE($$LAST_ORDER_TS) -> watermark table; Event Wait erp_extract.done -> job file-arrival trigger.",
+ "nodes": [
+  {
+   "id": "env_config",
+   "template": "python",
+   "desc": "Parameter file wf_RETAIL_EDW_NIGHTLY.par: $$LOAD_DATE, $$HIGH_VALUE_EUR (job parameters in production)",
+   "config": {
+    "code": "result = spark.createDataFrame([(\"2025-12-31\", 150)], \"load_date string, high_value_eur int\")"
+   },
+   "inputs": []
+  },
+  {
+   "id": "sq_orders_web",
+   "template": "source",
+   "desc": "SQ_ORDERS_WEB",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_orders_web"
+    }
+   }
+  },
+  {
+   "id": "sq_orders_web_filter",
+   "template": "filter",
+   "desc": "Source Filter: ORDER_STATUS <> 'CANCELLED'",
+   "inputs": [
+    "sq_orders_web"
+   ],
+   "config": {
+    "condition": "order_status <> 'CANCELLED'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "order_status <> 'CANCELLED'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_web",
+   "template": "prepare",
+   "desc": "EXP_WEB: IS_DATE/TO_DATE in two formats, REG_MATCH/REG_EXTRACT promo",
+   "inputs": [
+    "sq_orders_web_filter"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_web_0",
+      "enabled": true,
+      "target": "CHANNEL",
+      "expression": "'WEB'"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_web_1",
+      "enabled": true,
+      "target": "ORDER_NO",
+      "expression": "web_order_id"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_web_2",
+      "enabled": true,
+      "target": "CUSTOMER_ID",
+      "expression": "customer_no"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_web_3",
+      "enabled": true,
+      "target": "ORDER_TS",
+      "expression": "CAST(COALESCE(TRY_TO_TIMESTAMP(order_ts_txt, 'yyyy-MM-dd HH:mm:ss'), TRY_TO_TIMESTAMP(order_ts_txt, 'dd/MM/yyyy HH:mm')) AS TIMESTAMP_NTZ)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_web_4",
+      "enabled": true,
+      "target": "CURRENCY",
+      "expression": "UPPER(TRIM(currency))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_web_5",
+      "enabled": true,
+      "target": "PROMO",
+      "expression": "CASE WHEN promo_code RLIKE '(?i)^promo-.*' THEN UPPER(REGEXP_EXTRACT(promo_code, '(?i)^promo-([a-z0-9]+).*', 1)) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_web_6",
+      "enabled": true,
+      "target": "STORE_ID",
+      "expression": "CAST(NULL AS DECIMAL(10,0))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_web_ports",
+   "template": "transform",
+   "desc": "EXP_WEB output ports",
+   "inputs": [
+    "exp_web"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "CHANNEL"
+     },
+     {
+      "column": "ORDER_NO"
+     },
+     {
+      "column": "CUSTOMER_ID"
+     },
+     {
+      "column": "ORDER_TS"
+     },
+     {
+      "column": "CURRENCY"
+     },
+     {
+      "column": "PROMO"
+     },
+     {
+      "column": "STORE_ID"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sq_orders_store",
+   "template": "source",
+   "desc": "SQ_ORDERS_STORE",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_orders_store"
+    }
+   }
+  },
+  {
+   "id": "sq_orders_store_filter",
+   "template": "filter",
+   "desc": "Source Filter: RECEIPT_STATUS = 'POSTED'",
+   "inputs": [
+    "sq_orders_store"
+   ],
+   "config": {
+    "condition": "receipt_status = 'POSTED'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "receipt_status = 'POSTED'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_store",
+   "template": "prepare",
+   "desc": "EXP_STORE",
+   "inputs": [
+    "sq_orders_store_filter"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_store_0",
+      "enabled": true,
+      "target": "CHANNEL",
+      "expression": "'STORE'"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_store_1",
+      "enabled": true,
+      "target": "ORDER_NO",
+      "expression": "receipt_no"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_store_2",
+      "enabled": true,
+      "target": "CUSTOMER_ID",
+      "expression": "CAST(CAST(TRIM(customer_ref) AS INT) AS DECIMAL(10,0))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_store_3",
+      "enabled": true,
+      "target": "ORDER_TS",
+      "expression": "CAST(sale_date AS TIMESTAMP_NTZ)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_store_4",
+      "enabled": true,
+      "target": "CURRENCY",
+      "expression": "currency"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_store_5",
+      "enabled": true,
+      "target": "PROMO",
+      "expression": "CAST(NULL AS STRING)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_store_6",
+      "enabled": true,
+      "target": "STORE_ID",
+      "expression": "store_id"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_store_ports",
+   "template": "transform",
+   "desc": "EXP_STORE output ports",
+   "inputs": [
+    "exp_store"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "CHANNEL"
+     },
+     {
+      "column": "ORDER_NO"
+     },
+     {
+      "column": "CUSTOMER_ID"
+     },
+     {
+      "column": "ORDER_TS"
+     },
+     {
+      "column": "CURRENCY"
+     },
+     {
+      "column": "PROMO"
+     },
+     {
+      "column": "STORE_ID"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sq_orders_app",
+   "template": "source",
+   "desc": "SQ_ORDERS_APP",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_orders_app"
+    }
+   }
+  },
+  {
+   "id": "sq_orders_app_filter",
+   "template": "filter",
+   "desc": "Source Filter: IS_TEST = 'N'",
+   "inputs": [
+    "sq_orders_app"
+   ],
+   "config": {
+    "condition": "is_test = 'N'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "is_test = 'N'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_app",
+   "template": "prepare",
+   "desc": "EXP_APP: ADD_TO_DATE(1970-01-01, 'SS', EPOCH_S) on TIMESTAMP_NTZ (no session time zone)",
+   "inputs": [
+    "sq_orders_app_filter"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_app_0",
+      "enabled": true,
+      "target": "CHANNEL",
+      "expression": "'APP'"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_app_1",
+      "enabled": true,
+      "target": "ORDER_NO",
+      "expression": "app_order_id"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_app_2",
+      "enabled": true,
+      "target": "CUSTOMER_ID",
+      "expression": "cust"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_app_3",
+      "enabled": true,
+      "target": "ORDER_TS",
+      "expression": "TIMESTAMP_NTZ'1970-01-01 00:00:00' + make_dt_interval(0, 0, 0, CAST(epoch_s AS INT))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_app_4",
+      "enabled": true,
+      "target": "CURRENCY",
+      "expression": "ccy"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_app_5",
+      "enabled": true,
+      "target": "PROMO",
+      "expression": "CAST(NULL AS STRING)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_app_6",
+      "enabled": true,
+      "target": "STORE_ID",
+      "expression": "CAST(NULL AS DECIMAL(10,0))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_app_ports",
+   "template": "transform",
+   "desc": "EXP_APP output ports",
+   "inputs": [
+    "exp_app"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "CHANNEL"
+     },
+     {
+      "column": "ORDER_NO"
+     },
+     {
+      "column": "CUSTOMER_ID"
+     },
+     {
+      "column": "ORDER_TS"
+     },
+     {
+      "column": "CURRENCY"
+     },
+     {
+      "column": "PROMO"
+     },
+     {
+      "column": "STORE_ID"
+     }
+    ]
+   }
+  },
+  {
+   "id": "un_orders",
+   "template": "combine",
+   "desc": "UN_ORDERS: Union transformation, 3 input groups",
+   "inputs": [
+    "exp_web_ports",
+    "exp_store_ports",
+    "exp_app_ports"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "sq_order_lines",
+   "template": "source",
+   "desc": "SQ_ORDER_LINES",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_order_lines"
+    }
+   }
+  },
+  {
+   "id": "sq_order_lines_override",
+   "template": "filter",
+   "desc": "SQL override from the SESSION (wins over the mapping): QTY > 0",
+   "inputs": [
+    "sq_order_lines"
+   ],
+   "config": {
+    "condition": "qty > 0",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "qty > 0"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "jnr_order_lines",
+   "template": "join",
+   "desc": "JNR_ORDER_LINES Master Outer: master = orders, all detail lines kept",
+   "inputs": [
+    "sq_order_lines_override",
+    "un_orders"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "channel_cd",
+        "right": "CHANNEL"
+       },
+       {
+        "left": "order_no",
+        "right": "ORDER_NO"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "CHANNEL",
+        "checked": false
+       },
+       {
+        "column": "ORDER_NO",
+        "alias": "HDR_ORDER_NO"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_line_calc",
+   "template": "prepare",
+   "desc": "MPLT_STD_CODE (currency, default EUR) + EXP_LINE_CALC; actions run in order",
+   "inputs": [
+    "jnr_order_lines"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_line_calc_0",
+      "enabled": true,
+      "target": "o_CURRENCY",
+      "expression": "CASE WHEN CURRENCY IS NULL OR TRIM(CURRENCY) = '' THEN 'EUR' ELSE UPPER(TRIM(CURRENCY)) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_line_calc_1",
+      "enabled": true,
+      "target": "o_ORDER_DATE",
+      "expression": "CAST(ORDER_TS AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_line_calc_2",
+      "enabled": true,
+      "target": "o_ORDER_KEY",
+      "expression": "channel_cd || '-' || LPAD(CAST(order_no AS STRING), 8, '0')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_line_calc_3",
+      "enabled": true,
+      "target": "o_NET_AMOUNT",
+      "expression": "ROUND(qty * unit_price * (1 - disc_pct), 2)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_line_calc_4",
+      "enabled": true,
+      "target": "o_HDR_MISSING",
+      "expression": "CASE WHEN HDR_ORDER_NO IS NULL THEN 1 ELSE 0 END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_product_src",
+   "template": "source",
+   "desc": "LKP_PRODUCT_VERSION lookup source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_product_versions"
+    }
+   }
+  },
+  {
+   "id": "lkp_product_ports",
+   "template": "transform",
+   "desc": "LKP_PRODUCT_VERSION lookup/return ports",
+   "inputs": [
+    "lkp_product_src"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "product_id",
+      "alias": "LKP_PRODUCT_ID"
+     },
+     {
+      "column": "version_no",
+      "alias": "VERSION_NO"
+     },
+     {
+      "column": "product_name",
+      "alias": "PRODUCT_NAME"
+     },
+     {
+      "column": "category",
+      "alias": "CATEGORY"
+     },
+     {
+      "column": "std_cost",
+      "alias": "STD_COST"
+     },
+     {
+      "column": "valid_from",
+      "alias": "LKP_VALID_FROM"
+     },
+     {
+      "column": "valid_to",
+      "alias": "LKP_VALID_TO"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_product_version",
+   "template": "join",
+   "desc": "LKP_PRODUCT_VERSION: PRODUCT_ID = IN_PRODUCT_ID AND VALID_FROM <= date AND VALID_TO >= date",
+   "inputs": [
+    "exp_line_calc",
+    "lkp_product_ports"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "product_id",
+        "right": "LKP_PRODUCT_ID"
+       }
+      ],
+      "join_conditions": "t1.LKP_VALID_FROM <= t0.o_ORDER_DATE AND t1.LKP_VALID_TO >= t0.o_ORDER_DATE"
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "LKP_PRODUCT_ID",
+        "checked": false
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_product_last_value",
+   "template": "unique",
+   "desc": "Use Last Value: last row in the override's ORDER BY PRODUCT_ID, VALID_FROM, VERSION_NO",
+   "inputs": [
+    "lkp_product_version"
+   ],
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "channel_cd",
+     "order_no",
+     "line_no"
+    ],
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "LKP_VALID_FROM",
+       "type": "expr"
+      },
+      "sortBy": "DESC"
+     },
+     {
+      "columnExpr": {
+       "expr": "VERSION_NO",
+       "type": "expr"
+      },
+      "sortBy": "DESC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_fx_keys",
+   "template": "prepare",
+   "desc": "argument dates of the 4 :LKP.LKP_FX calls",
+   "inputs": [
+    "lkp_product_last_value"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_fx_keys_0",
+      "enabled": true,
+      "target": "fx_d0",
+      "expression": "o_ORDER_DATE"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_fx_keys_1",
+      "enabled": true,
+      "target": "fx_d1",
+      "expression": "DATE_ADD(o_ORDER_DATE, -1)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_fx_keys_2",
+      "enabled": true,
+      "target": "fx_d2",
+      "expression": "DATE_ADD(o_ORDER_DATE, -2)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_fx_keys_3",
+      "enabled": true,
+      "target": "fx_d3",
+      "expression": "DATE_ADD(o_ORDER_DATE, -3)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_fx_src",
+   "template": "source",
+   "desc": "LKP_FX lookup source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_fx_rates"
+    }
+   }
+  },
+  {
+   "id": "lkp_fx_d0",
+   "template": "join",
+   "desc": ":LKP.LKP_FX(o_CURRENCY, date - 0 days), unconnected lookup call 1",
+   "inputs": [
+    "exp_fx_keys",
+    "lkp_fx_src"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "o_CURRENCY",
+        "right": "from_ccy"
+       },
+       {
+        "left": "fx_d0",
+        "right": "rate_date"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "from_ccy",
+        "checked": false
+       },
+       {
+        "column": "rate_date",
+        "checked": false
+       },
+       {
+        "column": "rate_to_eur",
+        "alias": "fx_rate_d0"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_fx_d1",
+   "template": "join",
+   "desc": ":LKP.LKP_FX(o_CURRENCY, date - 1 days), unconnected lookup call 2",
+   "inputs": [
+    "lkp_fx_d0",
+    "lkp_fx_src"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "o_CURRENCY",
+        "right": "from_ccy"
+       },
+       {
+        "left": "fx_d1",
+        "right": "rate_date"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "from_ccy",
+        "checked": false
+       },
+       {
+        "column": "rate_date",
+        "checked": false
+       },
+       {
+        "column": "rate_to_eur",
+        "alias": "fx_rate_d1"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_fx_d2",
+   "template": "join",
+   "desc": ":LKP.LKP_FX(o_CURRENCY, date - 2 days), unconnected lookup call 3",
+   "inputs": [
+    "lkp_fx_d1",
+    "lkp_fx_src"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "o_CURRENCY",
+        "right": "from_ccy"
+       },
+       {
+        "left": "fx_d2",
+        "right": "rate_date"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "from_ccy",
+        "checked": false
+       },
+       {
+        "column": "rate_date",
+        "checked": false
+       },
+       {
+        "column": "rate_to_eur",
+        "alias": "fx_rate_d2"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_fx_d3",
+   "template": "join",
+   "desc": ":LKP.LKP_FX(o_CURRENCY, date - 3 days), unconnected lookup call 4",
+   "inputs": [
+    "lkp_fx_d2",
+    "lkp_fx_src"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "o_CURRENCY",
+        "right": "from_ccy"
+       },
+       {
+        "left": "fx_d3",
+        "right": "rate_date"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "from_ccy",
+        "checked": false
+       },
+       {
+        "column": "rate_date",
+        "checked": false
+       },
+       {
+        "column": "rate_to_eur",
+        "alias": "fx_rate_d3"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "jn_env",
+   "template": "join",
+   "desc": "parameters",
+   "inputs": [
+    "lkp_fx_d3",
+    "env_config"
+   ],
+   "config": {
+    "join_type": "inner",
+    "cross_join": true,
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_fx",
+   "template": "prepare",
+   "desc": "EXP_FX (variable ports v_FX0..v_FX3 folded into one COALESCE)",
+   "inputs": [
+    "jn_env"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_fx_0",
+      "enabled": true,
+      "target": "o_FX_RATE",
+      "expression": "CASE WHEN o_CURRENCY = 'EUR' THEN 1 ELSE COALESCE(fx_rate_d0, fx_rate_d1, fx_rate_d2, fx_rate_d3) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_fx_1",
+      "enabled": true,
+      "target": "o_LOAD_DATE",
+      "expression": "CAST(load_date AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_fx_2",
+      "enabled": true,
+      "target": "o_AMOUNT_EUR",
+      "expression": "ROUND(o_NET_AMOUNT * o_FX_RATE, 2)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_fx_3",
+      "enabled": true,
+      "target": "o_MARGIN_EUR",
+      "expression": "ROUND(o_AMOUNT_EUR - qty * STD_COST, 2)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_fx_4",
+      "enabled": true,
+      "target": "o_HIGH_VALUE",
+      "expression": "CASE WHEN o_AMOUNT_EUR >= high_value_eur THEN 'Y' ELSE 'N' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rtr_dq_no_header",
+   "template": "filter",
+   "desc": "RTR_DQ group ERR_NO_HEADER",
+   "inputs": [
+    "exp_fx"
+   ],
+   "config": {
+    "condition": "o_HDR_MISSING = 1",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "o_HDR_MISSING = 1"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_err_no_header",
+   "template": "prepare",
+   "desc": "EXP_ERR_NO_HEADER",
+   "inputs": [
+    "rtr_dq_no_header"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_err_no_header_0",
+      "enabled": true,
+      "target": "ERROR_CODE",
+      "expression": "'NO_HEADER'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "err_ports_no_header",
+   "template": "transform",
+   "desc": "ERR_SALES_LINE1 target ports",
+   "inputs": [
+    "exp_err_no_header"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "ERROR_CODE"
+     },
+     {
+      "column": "channel_cd",
+      "alias": "CHANNEL"
+     },
+     {
+      "column": "order_no",
+      "alias": "ORDER_NO"
+     },
+     {
+      "column": "line_no",
+      "alias": "LINE_NO"
+     },
+     {
+      "column": "product_id",
+      "alias": "PRODUCT_ID"
+     },
+     {
+      "column": "o_LOAD_DATE",
+      "alias": "LOAD_DATE"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rtr_dq_no_product",
+   "template": "filter",
+   "desc": "RTR_DQ group ERR_NO_PRODUCT",
+   "inputs": [
+    "exp_fx"
+   ],
+   "config": {
+    "condition": "VERSION_NO IS NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "VERSION_NO IS NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_err_no_product",
+   "template": "prepare",
+   "desc": "EXP_ERR_NO_PRODUCT",
+   "inputs": [
+    "rtr_dq_no_product"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_err_no_product_0",
+      "enabled": true,
+      "target": "ERROR_CODE",
+      "expression": "'NO_PRODUCT'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "err_ports_no_product",
+   "template": "transform",
+   "desc": "ERR_SALES_LINE2 target ports",
+   "inputs": [
+    "exp_err_no_product"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "ERROR_CODE"
+     },
+     {
+      "column": "channel_cd",
+      "alias": "CHANNEL"
+     },
+     {
+      "column": "order_no",
+      "alias": "ORDER_NO"
+     },
+     {
+      "column": "line_no",
+      "alias": "LINE_NO"
+     },
+     {
+      "column": "product_id",
+      "alias": "PRODUCT_ID"
+     },
+     {
+      "column": "o_LOAD_DATE",
+      "alias": "LOAD_DATE"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rtr_dq_bad_price",
+   "template": "filter",
+   "desc": "RTR_DQ group ERR_BAD_PRICE",
+   "inputs": [
+    "exp_fx"
+   ],
+   "config": {
+    "condition": "unit_price IS NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "unit_price IS NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_err_bad_price",
+   "template": "prepare",
+   "desc": "EXP_ERR_BAD_PRICE",
+   "inputs": [
+    "rtr_dq_bad_price"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_err_bad_price_0",
+      "enabled": true,
+      "target": "ERROR_CODE",
+      "expression": "'BAD_PRICE'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "err_ports_bad_price",
+   "template": "transform",
+   "desc": "ERR_SALES_LINE3 target ports",
+   "inputs": [
+    "exp_err_bad_price"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "ERROR_CODE"
+     },
+     {
+      "column": "channel_cd",
+      "alias": "CHANNEL"
+     },
+     {
+      "column": "order_no",
+      "alias": "ORDER_NO"
+     },
+     {
+      "column": "line_no",
+      "alias": "LINE_NO"
+     },
+     {
+      "column": "product_id",
+      "alias": "PRODUCT_ID"
+     },
+     {
+      "column": "o_LOAD_DATE",
+      "alias": "LOAD_DATE"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rtr_dq_date_fx",
+   "template": "filter",
+   "desc": "RTR_DQ group ERR_DATE_FX",
+   "inputs": [
+    "exp_fx"
+   ],
+   "config": {
+    "condition": "o_HDR_MISSING = 0 AND (o_ORDER_DATE IS NULL OR o_FX_RATE IS NULL)",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "o_HDR_MISSING = 0 AND (o_ORDER_DATE IS NULL OR o_FX_RATE IS NULL)"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_err_date_fx",
+   "template": "prepare",
+   "desc": "EXP_ERR_DATE_FX",
+   "inputs": [
+    "rtr_dq_date_fx"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_err_date_fx_0",
+      "enabled": true,
+      "target": "ERROR_CODE",
+      "expression": "'DATE_FX'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "err_ports_date_fx",
+   "template": "transform",
+   "desc": "ERR_SALES_LINE4 target ports",
+   "inputs": [
+    "exp_err_date_fx"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "ERROR_CODE"
+     },
+     {
+      "column": "channel_cd",
+      "alias": "CHANNEL"
+     },
+     {
+      "column": "order_no",
+      "alias": "ORDER_NO"
+     },
+     {
+      "column": "line_no",
+      "alias": "LINE_NO"
+     },
+     {
+      "column": "product_id",
+      "alias": "PRODUCT_ID"
+     },
+     {
+      "column": "o_LOAD_DATE",
+      "alias": "LOAD_DATE"
+     }
+    ]
+   }
+  },
+  {
+   "id": "err_union",
+   "template": "combine",
+   "desc": "4 instances of ERR_SALES_LINE",
+   "inputs": [
+    "err_ports_no_header",
+    "err_ports_no_product",
+    "err_ports_bad_price",
+    "err_ports_date_fx"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "out_err_sales_line",
+   "template": "output",
+   "desc": "ERR_SALES_LINE (Pre SQL TRUNCATE = overwrite)",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "err_sales_line",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "err_union"
+   ]
+  },
+  {
+   "id": "rtr_dq_any",
+   "template": "filter",
+   "desc": "RTR_DQ: rows matching NO group -> Excluded = DEFAULT group (NULL conditions count as not matching)",
+   "inputs": [
+    "exp_fx"
+   ],
+   "config": {
+    "condition": "(o_HDR_MISSING = 1) OR (VERSION_NO IS NULL) OR (unit_price IS NULL) OR (o_HDR_MISSING = 0 AND (o_ORDER_DATE IS NULL OR o_FX_RATE IS NULL))",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "(o_HDR_MISSING = 1) OR (VERSION_NO IS NULL) OR (unit_price IS NULL) OR (o_HDR_MISSING = 0 AND (o_ORDER_DATE IS NULL OR o_FX_RATE IS NULL))"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "tgt_map_stg",
+   "template": "transform",
+   "desc": "STG_SALES_LINE target ports",
+   "inputs": [
+    {
+     "node": "rtr_dq_any",
+     "output_port": "excluded_data"
+    }
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "o_ORDER_KEY",
+      "alias": "ORDER_KEY"
+     },
+     {
+      "column": "channel_cd",
+      "alias": "CHANNEL"
+     },
+     {
+      "column": "order_no",
+      "alias": "ORDER_NO"
+     },
+     {
+      "column": "line_no",
+      "alias": "LINE_NO"
+     },
+     {
+      "column": "CUSTOMER_ID"
+     },
+     {
+      "column": "STORE_ID"
+     },
+     {
+      "column": "o_ORDER_DATE",
+      "alias": "ORDER_DATE"
+     },
+     {
+      "column": "product_id",
+      "alias": "PRODUCT_ID"
+     },
+     {
+      "column": "VERSION_NO",
+      "alias": "PRODUCT_VERSION"
+     },
+     {
+      "column": "PRODUCT_NAME"
+     },
+     {
+      "column": "CATEGORY"
+     },
+     {
+      "column": "qty",
+      "alias": "QTY"
+     },
+     {
+      "column": "o_NET_AMOUNT",
+      "alias": "NET_AMOUNT"
+     },
+     {
+      "column": "o_CURRENCY",
+      "alias": "CURRENCY"
+     },
+     {
+      "column": "o_FX_RATE",
+      "alias": "FX_RATE"
+     },
+     {
+      "column": "o_AMOUNT_EUR",
+      "alias": "AMOUNT_EUR"
+     },
+     {
+      "column": "o_MARGIN_EUR",
+      "alias": "MARGIN_EUR"
+     },
+     {
+      "column": "o_HIGH_VALUE",
+      "alias": "HIGH_VALUE_FLAG"
+     },
+     {
+      "column": "PROMO"
+     },
+     {
+      "column": "o_LOAD_DATE",
+      "alias": "LOAD_DATE"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_stg_sales_line",
+   "template": "output",
+   "desc": "STG_SALES_LINE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "stg_sales_line",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "tgt_map_stg"
+   ]
+  }
+ ]
+}

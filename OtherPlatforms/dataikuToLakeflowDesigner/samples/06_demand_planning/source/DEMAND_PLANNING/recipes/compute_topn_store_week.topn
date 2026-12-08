@@ -1,0 +1,28 @@
+{
+  "firstRows": 3,
+  "lastRows": 0,
+  "keys": [
+    {
+      "column": "store_code"
+    },
+    {
+      "column": "week_start"
+    }
+  ],
+  "orders": [
+    {
+      "column": "net_amount_sum",
+      "desc": true
+    },
+    {
+      "column": "sku_num",
+      "desc": false
+    }
+  ],
+  "computeRowNumber": true,
+  "rowNumberColumn": "top_rank",
+  "retrievedColumnsMode": "ALL",
+  "preFilter": {
+    "enabled": false
+  }
+}

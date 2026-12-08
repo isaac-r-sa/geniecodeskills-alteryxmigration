@@ -1,0 +1,167 @@
+{
+ "run_name": "xtest infa_01 wf_FIN_GL_MONTH_CLOSE",
+ "tasks": [
+  {
+   "task_key": "evt_WAIT_JOURNAL_READY",
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/helpers/helper_wait",
+    "base_parameters": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_infa_01/raw/indicators/journal_ready.flag",
+     "timeout": "60",
+     "mode": "event"
+    }
+   }
+  },
+  {
+   "task_key": "s_m_FIN_STAGE_JOURNAL",
+   "depends_on": [
+    {
+     "task_key": "evt_WAIT_JOURNAL_READY"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/designer/m_FIN_STAGE_JOURNAL.designer.ipynb",
+    "base_parameters": {
+     "last_extract_date": "2026-10-31"
+    }
+   }
+  },
+  {
+   "task_key": "tmr_WAIT_CUTOFF",
+   "depends_on": [
+    {
+     "task_key": "s_m_FIN_STAGE_JOURNAL"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/helpers/helper_wait",
+    "base_parameters": {
+     "timeout": "5",
+     "mode": "timer"
+    }
+   }
+  },
+  {
+   "task_key": "asg_SET_ERR_RATIO",
+   "depends_on": [
+    {
+     "task_key": "s_m_FIN_STAGE_JOURNAL"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/helpers/helper_gate"
+   }
+  },
+  {
+   "task_key": "wklt_DIMS__wklt_COA__s_m_FIN_DIM_ACCOUNT_SCD2",
+   "depends_on": [
+    {
+     "task_key": "tmr_WAIT_CUTOFF"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/designer/m_FIN_DIM_ACCOUNT_SCD2.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "dec_DQ_GATE",
+   "depends_on": [
+    {
+     "task_key": "asg_SET_ERR_RATIO"
+    },
+    {
+     "task_key": "wklt_DIMS__wklt_COA__s_m_FIN_DIM_ACCOUNT_SCD2"
+    }
+   ],
+   "condition_task": {
+    "op": "EQUAL_TO",
+    "left": "{{tasks.asg_SET_ERR_RATIO.values.gate_ok}}",
+    "right": "true"
+   }
+  },
+  {
+   "task_key": "wklt_FACTS__s_m_FIN_FACT_GL_BALANCE",
+   "depends_on": [
+    {
+     "task_key": "dec_DQ_GATE",
+     "outcome": "true"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/designer/m_FIN_FACT_GL_BALANCE.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "wklt_FACTS__s_m_FIN_INTERCO_ELIM",
+   "depends_on": [
+    {
+     "task_key": "dec_DQ_GATE",
+     "outcome": "true"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/designer/m_FIN_INTERCO_ELIM.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "s_m_FIN_TB_VARIANCE",
+   "depends_on": [
+    {
+     "task_key": "wklt_FACTS__s_m_FIN_FACT_GL_BALANCE"
+    },
+    {
+     "task_key": "wklt_FACTS__s_m_FIN_INTERCO_ELIM"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/designer/m_FIN_TB_VARIANCE.designer.ipynb"
+   }
+  },
+  {
+   "task_key": "cmd_TOUCH_CLOSE_DONE",
+   "depends_on": [
+    {
+     "task_key": "s_m_FIN_TB_VARIANCE"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/helpers/helper_flag",
+    "base_parameters": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_infa_01/raw/indicators/fin_month_close.done",
+     "message": "month close done"
+    }
+   }
+  },
+  {
+   "task_key": "eml_DQ_FAILED",
+   "depends_on": [
+    {
+     "task_key": "dec_DQ_GATE",
+     "outcome": "false"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/helpers/helper_flag",
+    "base_parameters": {
+     "notify": "1",
+     "message": "GL close DQ gate FALSE"
+    }
+   }
+  },
+  {
+   "task_key": "cmd_HOLD_FLAG",
+   "depends_on": [
+    {
+     "task_key": "eml_DQ_FAILED"
+    }
+   ],
+   "notebook_task": {
+    "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_01_gl_close/helpers/helper_flag",
+    "base_parameters": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_infa_01/raw/indicators/close_hold.flag",
+     "message": "hold"
+    }
+   }
+  }
+ ]
+}

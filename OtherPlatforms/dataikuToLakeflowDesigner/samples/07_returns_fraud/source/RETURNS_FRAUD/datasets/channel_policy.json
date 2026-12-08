@@ -1,0 +1,65 @@
+{
+  "type": "Inline",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "rows": [
+      [
+        "online",
+        "30",
+        "Ship-back label issued",
+        "2025-01-01",
+        "2026-12-31"
+      ],
+      [
+        "instore",
+        "14",
+        "Receipt required",
+        "2025-01-01",
+        "2026-12-31"
+      ],
+      [
+        "marketplace",
+        "45",
+        "Marketplace policy",
+        "2025-01-01",
+        "2025-09-30"
+      ],
+      [
+        "archive",
+        "0",
+        "Read-only archive channel (no rows yet)",
+        "2019-01-01",
+        "2019-12-31"
+      ]
+    ]
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "channel",
+        "type": "string"
+      },
+      {
+        "name": "max_days_to_return",
+        "type": "string"
+      },
+      {
+        "name": "policy_note",
+        "type": "string"
+      },
+      {
+        "name": "valid_from",
+        "type": "string"
+      },
+      {
+        "name": "valid_to",
+        "type": "string"
+      }
+    ],
+    "userModified": true
+  },
+  "tags": [
+    "editable"
+  ]
+}

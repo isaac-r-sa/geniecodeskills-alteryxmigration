@@ -1,0 +1,39 @@
+{
+  "type": "split",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_sequenced",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "remote_returns",
+          "deps": []
+        },
+        {
+          "ref": "store_returns",
+          "deps": []
+        },
+        {
+          "ref": "returns_quarantine",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

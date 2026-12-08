@@ -1,0 +1,54 @@
+{
+  "type": "sync",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sorted_cases",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "fraud_cases",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "casts": [
+      {
+        "column": "fraud_score",
+        "type": "decimal(4,2)"
+      },
+      {
+        "column": "refund_amount_sum",
+        "type": "decimal(12,2)"
+      },
+      {
+        "column": "refund_amount_avg",
+        "type": "decimal(12,2)"
+      },
+      {
+        "column": "refund_amount_max",
+        "type": "decimal(12,2)"
+      },
+      {
+        "column": "top_rank",
+        "type": "int"
+      }
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

@@ -1,0 +1,748 @@
+{
+ "name": "z2_features",
+ "readme": "# DEMAND_PLANNING / Features (fixed)\nJoins with pre-filters, promo window join with a tie-break (maxMatches 1), anti join, ordered group, window with ISO week label, FILTER split as a filter chain, stack, top N, sample.",
+ "nodes": [
+  {
+   "id": "src_sales_clean",
+   "template": "source",
+   "desc": "table sales_clean",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.sales_clean"
+    }
+   }
+  },
+  {
+   "id": "src_stores_dedup",
+   "template": "source",
+   "desc": "table stores_dedup",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.stores_dedup"
+    }
+   }
+  },
+  {
+   "id": "src_products",
+   "template": "source",
+   "desc": "table products_curated",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.products_curated"
+    }
+   }
+  },
+  {
+   "id": "src_promo_calendar",
+   "template": "source",
+   "desc": "table promo_calendar",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.promo_calendar"
+    }
+   }
+  },
+  {
+   "id": "src_closed_store_days",
+   "template": "source",
+   "desc": "table closed_store_days",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.closed_store_days"
+    }
+   }
+  },
+  {
+   "id": "env_config",
+   "template": "python",
+   "desc": "project variables (standard + local)",
+   "config": {
+    "code": "result = spark.createDataFrame([(\"2025-01-01\", \"2026-11-30\", \"FY27\", 0.3, 3)], [\"min_order_date\", \"analysis_end\", \"snapshot_label\", \"ewm_alpha\", \"top_n\"])"
+   }
+  },
+  {
+   "id": "f_qty_nonzero",
+   "template": "filter",
+   "desc": "Join pre-filter on left input",
+   "config": {
+    "condition": "qty <> 0"
+   },
+   "inputs": [
+    "src_sales_clean"
+   ]
+  },
+  {
+   "id": "f_active_stores",
+   "template": "filter",
+   "desc": "Join pre-filter on store input",
+   "config": {
+    "condition": "active_flag = 'Y'"
+   },
+   "inputs": [
+    "src_stores_dedup"
+   ]
+  },
+  {
+   "id": "aggregate_dedupe_products",
+   "template": "aggregate",
+   "desc": "maxMatches 1: one row per sku before the join",
+   "config": {
+    "group_bys": [
+     {
+      "expr": "sku_num"
+     }
+    ],
+    "aggregations": [
+     {
+      "fn": "MIN",
+      "columnExpr": {
+       "expr": "sku_code",
+       "type": "expr"
+      },
+      "alias": "sku_code"
+     },
+     {
+      "fn": "MIN",
+      "columnExpr": {
+       "expr": "product_name",
+       "type": "expr"
+      },
+      "alias": "product_name"
+     },
+     {
+      "fn": "MIN",
+      "columnExpr": {
+       "expr": "category",
+       "type": "expr"
+      },
+      "alias": "category"
+     },
+     {
+      "fn": "MIN",
+      "columnExpr": {
+       "expr": "list_price",
+       "type": "expr"
+      },
+      "alias": "list_price"
+     },
+     {
+      "fn": "MIN",
+      "columnExpr": {
+       "expr": "brand",
+       "type": "expr"
+      },
+      "alias": "brand"
+     },
+     {
+      "fn": "MIN",
+      "columnExpr": {
+       "expr": "supplier_code",
+       "type": "expr"
+      },
+      "alias": "supplier_code"
+     }
+    ]
+   },
+   "inputs": [
+    "src_products"
+   ]
+  },
+  {
+   "id": "j_store",
+   "template": "join",
+   "version": "1.0.0",
+   "desc": "LEFT",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "left.store_code = right.store_code",
+    "expressions": [
+     "left.order_id",
+     "left.line_no",
+     "left.store_code",
+     "left.region_code",
+     "left.store_num",
+     "left.sku_num",
+     "left.channel",
+     "left.sale_ts",
+     "left.receipt_ts",
+     "left.days_to_receipt",
+     "left.day",
+     "left.qty",
+     "left.unit_price",
+     "left.discount_amt",
+     "left.has_disc",
+     "left.net_amount",
+     "left.promo_code",
+     "left.dow_iso",
+     "left.week_start",
+     "left.is_weekend",
+     "left.sku_prefix",
+     "left.tender_cash",
+     "left.tender_card",
+     "left.ch_WEB",
+     "left.ch_STORE",
+     "left.ch_DRIVE",
+     "left.ch_DELIVERY",
+     "left.ch_B2B",
+     "left.ch_CALL",
+     "left.ch_pickup",
+     "left.ch_UNKNOWN",
+     "right.store_name",
+     "right.format"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "f_qty_nonzero",
+     "input_port": "left"
+    },
+    {
+     "node": "f_active_stores",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "j_product",
+   "template": "join",
+   "version": "1.0.0",
+   "desc": "LEFT",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "left.sku_num = right.sku_num",
+    "expressions": [
+     "left.order_id",
+     "left.line_no",
+     "left.store_code",
+     "left.region_code",
+     "left.store_num",
+     "left.sku_num",
+     "left.channel",
+     "left.sale_ts",
+     "left.receipt_ts",
+     "left.days_to_receipt",
+     "left.day",
+     "left.qty",
+     "left.unit_price",
+     "left.discount_amt",
+     "left.has_disc",
+     "left.net_amount",
+     "left.promo_code",
+     "left.dow_iso",
+     "left.week_start",
+     "left.is_weekend",
+     "left.sku_prefix",
+     "left.tender_cash",
+     "left.tender_card",
+     "left.ch_WEB",
+     "left.ch_STORE",
+     "left.ch_DRIVE",
+     "left.ch_DELIVERY",
+     "left.ch_B2B",
+     "left.ch_CALL",
+     "left.ch_pickup",
+     "left.ch_UNKNOWN",
+     "left.store_name",
+     "left.format",
+     "right.product_name",
+     "right.category",
+     "right.list_price",
+     "right.brand"
+    ]
+   },
+   "inputs": [
+    {
+     "node": "j_store",
+     "input_port": "left"
+    },
+    {
+     "node": "aggregate_dedupe_products",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "sql_promo_window_join",
+   "template": "sql",
+   "version": "1.0.0",
+   "desc": "non-equi join + maxMatches 1 (tie-break on promo_id)",
+   "config": {
+    "query": "\n        SELECT l.*, p.promo_id, p.promo_type, p.promo_pct\n        FROM j_product l\n        LEFT JOIN src_promo_calendar p\n               ON l.sku_num = p.sku_num\n              AND l.day >= p.promo_start\n              AND l.day <= p.promo_end\n        QUALIFY ROW_NUMBER() OVER (PARTITION BY l.order_id, l.line_no ORDER BY p.promo_id ASC NULLS LAST) = 1\n        "
+   },
+   "inputs": [
+    "j_product",
+    "src_promo_calendar"
+   ]
+  },
+  {
+   "id": "p_enrich_features",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "region_code",
+     "store_num",
+     "sku_num",
+     "channel",
+     "sale_ts",
+     "receipt_ts",
+     "days_to_receipt",
+     "day",
+     "qty",
+     "unit_price",
+     "discount_amt",
+     "has_disc",
+     "net_amount",
+     "promo_code",
+     "dow_iso",
+     "week_start",
+     "is_weekend",
+     "sku_prefix",
+     "tender_cash",
+     "tender_card",
+     "ch_WEB",
+     "ch_STORE",
+     "ch_DRIVE",
+     "ch_DELIVERY",
+     "ch_B2B",
+     "ch_CALL",
+     "ch_pickup",
+     "ch_UNKNOWN",
+     "store_name",
+     "format",
+     "product_name",
+     "category",
+     "list_price",
+     "brand",
+     "promo_id",
+     "promo_type",
+     "promo_pct",
+     "unit_price - list_price AS price_gap",
+     "IF(promo_id IS NULL, 0, 1) AS promo_flag"
+    ]
+   },
+   "inputs": [
+    "sql_promo_window_join"
+   ]
+  },
+  {
+   "id": "out_sales_enriched",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "sales_enriched"
+   },
+   "inputs": [
+    "p_enrich_features"
+   ]
+  },
+  {
+   "id": "j_closed_anti",
+   "template": "join",
+   "version": "1.0.0",
+   "desc": "LEFT ANTI",
+   "config": {
+    "join_type": "left_anti",
+    "join_conditions": "left.store_code = right.store_code AND left.day = right.closed_day",
+    "expressions": []
+   },
+   "inputs": [
+    {
+     "node": "p_enrich_features",
+     "input_port": "left"
+    },
+    {
+     "node": "src_closed_store_days",
+     "input_port": "right"
+    }
+   ]
+  },
+  {
+   "id": "out_sales_open",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "sales_open"
+   },
+   "inputs": [
+    "j_closed_anti"
+   ]
+  },
+  {
+   "id": "sql_group_week",
+   "template": "sql",
+   "version": "1.0.0",
+   "desc": "Group with ordered first/last/concat",
+   "config": {
+    "query": "\n        SELECT sku_num, store_code, week_start,\n               SUM(net_amount) AS net_amount_sum, AVG(net_amount) AS net_amount_avg, STDDEV(net_amount) AS net_amount_stddev,\n               SUM(qty) AS qty_sum, MAX(qty) AS qty_max, MIN(qty) AS qty_min,\n               MIN_BY(unit_price, STRUCT(sale_ts, order_id, line_no)) AS unit_price_first,\n               MAX_BY(channel, STRUCT(sale_ts, order_id, line_no)) AS channel_last,\n               COUNT(DISTINCT order_id) AS order_id_distinct, COUNT(*) AS count,\n               ARRAY_JOIN(TRANSFORM(SORT_ARRAY(COLLECT_LIST(STRUCT(sale_ts, order_id, line_no, promo_code))),\n                                    x -> x.promo_code), '|') AS promo_code_concat\n        FROM j_closed_anti\n        GROUP BY sku_num, store_code, week_start\n        HAVING SUM(net_amount) > 0"
+   },
+   "inputs": [
+    "j_closed_anti"
+   ]
+  },
+  {
+   "id": "p_group_calc",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "",
+   "config": {
+    "expressions": [
+     "sku_num",
+     "store_code",
+     "week_start",
+     "net_amount_sum",
+     "net_amount_avg",
+     "net_amount_stddev",
+     "qty_sum",
+     "qty_max",
+     "qty_min",
+     "unit_price_first",
+     "channel_last",
+     "order_id_distinct",
+     "count",
+     "promo_code_concat",
+     "IF(promo_code_concat = 'NONE', 0, 1) AS has_promo",
+     "IF(qty_sum = 0, 0, net_amount_sum / qty_sum) AS net_per_unit"
+    ]
+   },
+   "inputs": [
+    "sql_group_week"
+   ]
+  },
+  {
+   "id": "out_weekly_store_sku",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "weekly_store_sku"
+   },
+   "inputs": [
+    "p_group_calc"
+   ]
+  },
+  {
+   "id": "sql_window_weekly",
+   "template": "sql",
+   "version": "1.0.0",
+   "desc": "Window (ISO week label)",
+   "config": {
+    "query": "\n        SELECT *,\n               LAG(net_amount_sum, 1)  OVER w AS net_amount_sum_lag1,\n               LAG(net_amount_sum, 2)  OVER w AS net_amount_sum_lag2,\n               LAG(net_amount_sum, 52) OVER w AS net_amount_sum_lag52,\n               LEAD(net_amount_sum, 1) OVER w AS net_amount_sum_lead1,\n               SUM(qty_sum) OVER (PARTITION BY sku_num, store_code ORDER BY week_start ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS qty_sum_sum,\n               DATEDIFF(week_start, LAG(week_start, 1) OVER w) AS week_start_lagdiff1,\n               AVG(net_amount_sum) OVER (PARTITION BY sku_num, store_code ORDER BY week_start ROWS BETWEEN 3 PRECEDING AND CURRENT ROW) AS r4_net_amount_sum_avg,\n               RANK() OVER (PARTITION BY store_code, week_start ORDER BY net_amount_sum DESC) AS rank,\n               DENSE_RANK() OVER (PARTITION BY store_code, week_start ORDER BY net_amount_sum DESC) AS dense_rank,\n               CONCAT(YEAR(DATE_ADD(week_start, 3)), '-W', LPAD(WEEKOFYEAR(week_start), 2, '0')) AS week\n        FROM p_group_calc\n        WINDOW w AS (PARTITION BY sku_num, store_code ORDER BY week_start)"
+   },
+   "inputs": [
+    "p_group_calc"
+   ]
+  },
+  {
+   "id": "out_weekly_demand_features",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "weekly_demand_features"
+   },
+   "inputs": [
+    "sql_window_weekly"
+   ]
+  },
+  {
+   "id": "sql_store_28d",
+   "template": "sql",
+   "version": "1.0.0",
+   "desc": "Rolling 28-day KPIs (partition dependency manual: all days built)",
+   "config": {
+    "query": "\n        WITH cal AS (\n          SELECT EXPLODE(SEQUENCE(to_date(min_order_date), to_date(analysis_end), INTERVAL 1 DAY)) AS day FROM env_config),\n        stores AS (SELECT DISTINCT store_code FROM src_sales_clean)\n        SELECT s.store_code, c.day,\n               COALESCE(SUM(x.net_amount), 0) AS net_28d,\n               COUNT(DISTINCT x.order_id) AS orders_28d,\n               COUNT(DISTINCT x.sku_num) AS skus_28d\n        FROM stores s\n        CROSS JOIN cal c\n        LEFT JOIN src_sales_clean x\n               ON x.store_code = s.store_code AND x.day BETWEEN DATE_SUB(c.day, 27) AND c.day\n        GROUP BY s.store_code, c.day"
+   },
+   "inputs": [
+    "src_sales_clean",
+    "env_config"
+   ]
+  },
+  {
+   "id": "out_store_28d",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "store_28d"
+   },
+   "inputs": [
+    "sql_store_28d"
+   ]
+  },
+  {
+   "id": "split_web",
+   "template": "filter",
+   "desc": "Split rule 1",
+   "config": {
+    "condition": "channel = 'WEB'"
+   },
+   "inputs": [
+    "j_closed_anti"
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "id": "split_store",
+   "template": "filter",
+   "desc": "Split rule 2 (excluded of rule 1)",
+   "config": {
+    "condition": "channel = 'STORE' OR channel = 'DRIVE'"
+   },
+   "inputs": [
+    {
+     "node": "split_web",
+     "output_port": "excluded_data"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "id": "split_big",
+   "template": "filter",
+   "desc": "Split rule 3",
+   "config": {
+    "condition": "net_amount >= 40"
+   },
+   "inputs": [
+    {
+     "node": "split_store",
+     "output_port": "excluded_data"
+    }
+   ],
+   "version": "3.0.0"
+  },
+  {
+   "id": "out_split_web",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "split_web"
+   },
+   "inputs": [
+    "split_web"
+   ]
+  },
+  {
+   "id": "out_split_store",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "split_store"
+   },
+   "inputs": [
+    "split_store"
+   ]
+  },
+  {
+   "id": "out_split_big",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "split_big"
+   },
+   "inputs": [
+    "split_big"
+   ]
+  },
+  {
+   "id": "out_split_other",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "split_other"
+   },
+   "inputs": [
+    {
+     "node": "split_big",
+     "output_port": "excluded_data"
+    }
+   ]
+  },
+  {
+   "id": "p_stack_web",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "Stack input alignment",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_num",
+     "day",
+     "channel",
+     "net_amount",
+     "'WEB_SPLIT' AS source_split"
+    ]
+   },
+   "inputs": [
+    "split_web"
+   ]
+  },
+  {
+   "id": "p_stack_store",
+   "template": "transform",
+   "version": "1.0.0",
+   "desc": "Stack input alignment",
+   "config": {
+    "expressions": [
+     "order_id",
+     "line_no",
+     "store_code",
+     "sku_num",
+     "day",
+     "channel",
+     "net_amount",
+     "'STORE_SPLIT' AS source_split"
+    ]
+   },
+   "inputs": [
+    "split_store"
+   ]
+  },
+  {
+   "id": "combine_stack",
+   "template": "combine",
+   "desc": "Stack: UNION ALL by name",
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true
+   },
+   "inputs": [
+    "p_stack_web",
+    "p_stack_store"
+   ]
+  },
+  {
+   "id": "out_channel_stack",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "channel_stack"
+   },
+   "inputs": [
+    "combine_stack"
+   ]
+  },
+  {
+   "id": "split_train",
+   "template": "filter",
+   "desc": "RANDOM split -> hash (not DSS seeded)",
+   "config": {
+    "condition": "PMOD(XXHASH64(order_id, line_no), 100) < 80"
+   },
+   "inputs": [
+    "j_closed_anti"
+   ]
+  },
+  {
+   "id": "split_holdout",
+   "template": "filter",
+   "desc": "RANDOM split -> hash",
+   "config": {
+    "condition": "PMOD(XXHASH64(order_id, line_no), 100) >= 80"
+   },
+   "inputs": [
+    "j_closed_anti"
+   ]
+  },
+  {
+   "id": "out_train_sales",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "train_sales"
+   },
+   "inputs": [
+    "split_train"
+   ]
+  },
+  {
+   "id": "out_holdout_sales",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "holdout_sales"
+   },
+   "inputs": [
+    "split_holdout"
+   ]
+  },
+  {
+   "id": "sql_topn_store_week",
+   "template": "sql",
+   "version": "1.0.0",
+   "desc": "Top N per group",
+   "config": {
+    "query": "\n        SELECT *, ROW_NUMBER() OVER (PARTITION BY store_code, week_start ORDER BY net_amount_sum DESC, sku_num ASC) AS top_rank\n        FROM p_group_calc\n        QUALIFY ROW_NUMBER() OVER (PARTITION BY store_code, week_start ORDER BY net_amount_sum DESC, sku_num ASC) <= 3"
+   },
+   "inputs": [
+    "p_group_calc"
+   ]
+  },
+  {
+   "id": "out_top_skus_per_store",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "top_skus_per_store"
+   },
+   "inputs": [
+    "sql_topn_store_week"
+   ]
+  },
+  {
+   "id": "sample_audit",
+   "template": "filter",
+   "desc": "Sample -> hash (not DSS seeded)",
+   "config": {
+    "condition": "PMOD(XXHASH64(sku_num, store_code, week_start), 100) < 5"
+   },
+   "inputs": [
+    "p_group_calc"
+   ]
+  },
+  {
+   "id": "out_sample_audit",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "sample_audit"
+   },
+   "inputs": [
+    "sample_audit"
+   ]
+  }
+ ]
+}

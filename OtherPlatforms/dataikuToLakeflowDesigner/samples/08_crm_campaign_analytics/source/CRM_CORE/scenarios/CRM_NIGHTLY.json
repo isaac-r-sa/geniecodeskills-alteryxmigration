@@ -1,0 +1,65 @@
+{
+  "name": "CRM nightly",
+  "type": "step_based",
+  "active": true,
+  "triggers": [
+    {
+      "type": "temporal",
+      "params": {
+        "frequency": "Daily",
+        "hour": 2,
+        "minute": 15,
+        "timezone": "Europe/Berlin"
+      }
+    }
+  ],
+  "params": {
+    "steps": [
+      {
+        "type": "build_flowitem",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "crm_rfm"
+            }
+          ],
+          "jobType": "RECURSIVE_FORCED_BUILD"
+        }
+      },
+      {
+        "type": "check_dataset",
+        "params": {
+          "checks": [
+            {
+              "type": "recordCount",
+              "minValue": 500,
+              "name": "crm_rfm rows"
+            }
+          ]
+        }
+      },
+      {
+        "type": "metric_dataset",
+        "params": {
+          "metric": "mean:amount_sum",
+          "dataset": "crm_rfm"
+        }
+      }
+    ]
+  },
+  "reporters": [
+    {
+      "messaging": {
+        "type": "mail-scenario",
+        "configuration": {
+          "recipients": "crm-analytics@retail.example",
+          "subject": "CRM_CORE nightly ${outcome}"
+        }
+      },
+      "phase": "END",
+      "runConditionEnabled": true,
+      "runCondition": "outcome != 'SUCCESS'"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "type": "split",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sales_open",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "split_web",
+          "deps": []
+        },
+        {
+          "ref": "split_store",
+          "deps": []
+        },
+        {
+          "ref": "split_big",
+          "deps": []
+        },
+        {
+          "ref": "split_other",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

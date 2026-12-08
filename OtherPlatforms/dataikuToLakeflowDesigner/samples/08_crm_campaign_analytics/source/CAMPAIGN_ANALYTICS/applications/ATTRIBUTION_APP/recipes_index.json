@@ -1,0 +1,7 @@
+{
+  "note": "application sub-flow, parameters: country, attribution_window_days",
+  "outputs": [
+    "attribution_touch",
+    "asof_last_touch"
+  ]
+}

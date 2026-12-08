@@ -1,0 +1,33 @@
+{
+  "type": "UploadedFiles",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "path": "campaign/conversions.csv",
+    "format": "csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "order_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "order_ts",
+        "type": "string"
+      },
+      {
+        "name": "order_amount",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ]
+}

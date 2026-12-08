@@ -1,0 +1,277 @@
+{
+ "name": "m_REORDER_POINT_SP",
+ "readme": "## m_REORDER_POINT_SP (s_m_REORDER_POINT_SP, reusable, wklt_REPLEN_CALC)\nReorder point via stored-procedure replacement; reject rows without lead time.",
+ "nodes": [
+  {
+   "id": "src_inv_dos_oos_rop",
+   "template": "source",
+   "desc": "SRC INV_DOS_OOS (today)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.inv_dos_oos"
+    }
+   }
+  },
+  {
+   "id": "flt_today_rop",
+   "template": "filter",
+   "desc": "Filter today's snapshot",
+   "inputs": [
+    "src_inv_dos_oos_rop"
+   ],
+   "config": {
+    "condition": "snapshot_date = DATE '2026-12-07'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "snapshot_date = DATE '2026-12-07'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "src_lead_time",
+   "template": "source",
+   "desc": "LEAD_TIME_MASTER (connected lookup)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.lead_time_master"
+    }
+   }
+  },
+  {
+   "id": "lkp_lead_time",
+   "template": "join",
+   "desc": "LKP_LEAD_TIME: connected lookup on SKU",
+   "inputs": [
+    "flt_today_rop",
+    "src_lead_time"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "sku_key",
+        "right": "sku_key"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "sku_key",
+        "checked": false
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "sp_calc_reorder_point",
+   "template": "sql",
+   "desc": "Stored Procedure SP_CALC_REORDER_POINT -> SQL function (CEIL(daily * (lead + safety)))",
+   "config": {
+    "query": "SELECT *, daphnedemos_catalog.mig_cx_infa_02.fn_reorder_point(consumed_qty, lead_days, safety_days) AS reorder_point FROM lkp_lead_time"
+   },
+   "inputs": [
+    "lkp_lead_time"
+   ]
+  },
+  {
+   "id": "exp_reorder",
+   "template": "prepare",
+   "desc": "TRUNC on numbers and dates, ADD_TO_DATE 'MM'",
+   "inputs": [
+    "sp_calc_reorder_point"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_reorder_0",
+      "enabled": true,
+      "target": "dos_1dp",
+      "expression": "SIGN(days_of_supply) * FLOOR(ABS(days_of_supply) * 10) / 10"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_reorder_1",
+      "enabled": true,
+      "target": "month_start",
+      "expression": "TRUNC(snapshot_date, 'MM')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_reorder_2",
+      "enabled": true,
+      "target": "next_review_dt",
+      "expression": "ADD_MONTHS(snapshot_date, 1)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_reorder_3",
+      "enabled": true,
+      "target": "daily_demand",
+      "expression": "consumed_qty"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_reorder_reason",
+      "enabled": true,
+      "target": "reject_reason",
+      "expression": "CASE WHEN lead_days IS NULL THEN 'NO_LEAD_TIME' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "upd_reorder",
+   "template": "filter",
+   "desc": "Update Strategy DD_REJECT when no lead time (excluded = rejected rows)",
+   "inputs": [
+    "exp_reorder"
+   ],
+   "config": {
+    "condition": "lead_days IS NOT NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "lead_days IS NOT NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_rop",
+   "template": "transform",
+   "desc": "TGT REORDER_POINT",
+   "inputs": [
+    "upd_reorder"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "sku_key"
+     },
+     {
+      "column": "loc_code"
+     },
+     {
+      "column": "snapshot_date"
+     },
+     {
+      "column": "daily_demand"
+     },
+     {
+      "column": "lead_days"
+     },
+     {
+      "column": "safety_days"
+     },
+     {
+      "column": "reorder_point"
+     },
+     {
+      "column": "dos_1dp"
+     },
+     {
+      "column": "month_start"
+     },
+     {
+      "column": "next_review_dt"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_reorder_point",
+   "template": "output",
+   "desc": "REORDER_POINT",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "reorder_point",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_rop"
+   ]
+  },
+  {
+   "id": "sel_rop_reject",
+   "template": "transform",
+   "desc": "TGT REORDER_POINT_REJECT",
+   "inputs": [
+    {
+     "node": "upd_reorder",
+     "output_port": "excluded_data"
+    }
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "sku_key"
+     },
+     {
+      "column": "loc_code"
+     },
+     {
+      "column": "snapshot_date"
+     },
+     {
+      "column": "reject_reason"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_reorder_point_reject",
+   "template": "output",
+   "desc": "REORDER_POINT_REJECT",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "reorder_point_reject",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_rop_reject"
+   ]
+  }
+ ]
+}

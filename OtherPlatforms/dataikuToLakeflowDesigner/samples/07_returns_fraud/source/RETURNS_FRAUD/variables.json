@@ -1,0 +1,12 @@
+{
+  "standard": {
+    "analysis_start": "2025-05-01",
+    "analysis_end": "2025-12-31",
+    "fuzzy_name_threshold": 0.15,
+    "fuzzy_addr_threshold": 0.25,
+    "geo_radius_km": 5,
+    "hi_value": 300,
+    "fraud_top_n": 40
+  },
+  "local": {}
+}

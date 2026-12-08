@@ -1,0 +1,60 @@
+{
+ "name": "r2_fold",
+ "readme": "# r2_fold (baseline)",
+ "nodes": [
+  {
+   "id": "src_uplift",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.campaign_uplift"
+    }
+   }
+  },
+  {
+   "id": "f_seg0",
+   "template": "filter",
+   "config": {
+    "condition": "segment = 0"
+   },
+   "inputs": [
+    "src_uplift"
+   ]
+  },
+  {
+   "id": "fold",
+   "template": "pivot",
+   "config": {
+    "mode": "unpivot",
+    "unpivot_columns": [
+     {
+      "expr": "treated_rate_pct"
+     },
+     {
+      "expr": "control_rate_pct"
+     },
+     {
+      "expr": "uplift_pp"
+     }
+    ],
+    "key_column_name": "metric_name",
+    "value_column_name": "metric_value"
+   },
+   "inputs": [
+    "f_seg0"
+   ]
+  },
+  {
+   "id": "out_fold",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_uplift_long"
+   },
+   "inputs": [
+    "fold"
+   ]
+  }
+ ]
+}

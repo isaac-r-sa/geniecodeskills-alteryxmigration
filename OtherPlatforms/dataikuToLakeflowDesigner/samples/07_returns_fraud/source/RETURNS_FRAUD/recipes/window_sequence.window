@@ -1,0 +1,41 @@
+{
+  "windows": [
+    {
+      "prefix": "",
+      "enablePartitioning": true,
+      "partitioningColumns": [
+        "customer_id"
+      ],
+      "enableOrdering": true,
+      "orders": [
+        {
+          "column": "event_seq",
+          "desc": false
+        }
+      ],
+      "rowNumber": false,
+      "rank": false,
+      "denseRank": false,
+      "frame": {
+        "type": "ROWS_DEFAULT"
+      }
+    }
+  ],
+  "values": [
+    {
+      "column": "return_day",
+      "aggregation": "lag",
+      "offset": 1,
+      "outputName": "prev_return_day"
+    },
+    {
+      "column": "return_day",
+      "aggregation": "lead",
+      "offset": 1,
+      "outputName": "next_return_day"
+    }
+  ],
+  "postFilter": {
+    "enabled": false
+  }
+}

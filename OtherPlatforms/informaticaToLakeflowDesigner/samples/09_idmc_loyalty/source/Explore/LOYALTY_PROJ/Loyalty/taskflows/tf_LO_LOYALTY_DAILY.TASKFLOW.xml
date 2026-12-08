@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<taskflow xmlns="http://www.informatica.com/cloud/taskflow/v2" name="tf_LO_LOYALTY_DAILY" projectPath="Explore/LOYALTY_PROJ/Loyalty">
+  <inputParameters>
+    <parameter name="p_as_of" defaultValue="2026-12-07" type="string"/>
+  </inputParameters>
+  <steps>
+    <start id="start"/>
+    <task id="mt_load_events" task="mt_load_events" onError="Ignore"/>
+    <task id="mt_member_masked" task="mt_member_masked" onError="Stop"/>
+    <task id="mt_member_scd2" task="mt_member_scd2" onError="Stop"/>
+    <decision id="dec_events_loaded" expression="$mt_load_events.output.Success_Target_Rows &gt; 0" trueBranch="mt_points_earn" falseBranch="jump_skip_to_notify"/>
+    <task id="mt_points_earn" task="mt_points_earn" onError="Stop"/>
+    <task id="mt_points_expiry" task="mt_points_expiry" onError="Custom" customErrorStep="cmd_log_error"/>
+    <subtaskflow id="stf_TIER_AND_SUMMARY" taskflow="stf_TIER_AND_SUMMARY" inputMap="p_as_of=$p_as_of" onError="Stop"/>
+    <wait id="wt_join_all" waitFor="mt_member_scd2,stf_TIER_AND_SUMMARY,mt_points_expiry"/>
+    <command id="cmd_touch_done" command="touch /Volumes/loyalty/landing/done/LO_DAILY.done" onError="Stop"/>
+    <command id="cmd_log_error" command="echo 'loyalty daily: expiry failed' &gt;&gt; /Volumes/loyalty/landing/logs/err.log" onError="Ignore"/>
+    <jump id="jump_skip_to_notify" target="ntf_done"/>
+    <notification id="ntf_done" channel="email" to="loyalty-ops@example.com" template="LO daily finished"/>
+    <end id="end"/>
+  </steps>
+  <fileListener directory="/Volumes/loyalty/landing/incoming/events/" pattern="loyalty_events_*.json" triggerOn="arrival" onFire="start"/>
+  <runtimeEnvironment>Serverless_Loyalty_Prod</runtimeEnvironment>
+</taskflow>

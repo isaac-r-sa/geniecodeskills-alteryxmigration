@@ -1,0 +1,324 @@
+{
+ "name": "crm_core_rfm",
+ "readme": "# CRM_CORE RFM (fixed: v2)\n\nprepare+filter for txn Prepare; join@4 (match_case true); aggregate@2 COUNT_DISTINCT; sql for window and NTILE.",
+ "nodes": [
+  {
+   "id": "src_txn_raw",
+   "template": "source",
+   "desc": "crm_transactions_raw",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/crm_transactions_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "src_txn",
+   "template": "transform",
+   "desc": "drop _rescued_data",
+   "config": {
+    "mode": "select",
+    "ordered": [
+     "txn_id",
+     "customer_id",
+     "txn_date",
+     "store_id",
+     "amount_eur",
+     "channel"
+    ],
+    "edits": [
+     {
+      "column": "txn_id",
+      "checked": true
+     },
+     {
+      "column": "customer_id",
+      "checked": true
+     },
+     {
+      "column": "txn_date",
+      "checked": true
+     },
+     {
+      "column": "store_id",
+      "checked": true
+     },
+     {
+      "column": "amount_eur",
+      "checked": true
+     },
+     {
+      "column": "channel",
+      "checked": true
+     }
+    ]
+   },
+   "inputs": [
+    "src_txn_raw"
+   ]
+  },
+  {
+   "id": "prep_txn",
+   "template": "prepare",
+   "desc": "Prepare: all 6 steps in one operator, ordered",
+   "config": {
+    "actions": [
+     {
+      "type": "trim",
+      "id": "a12",
+      "enabled": true,
+      "columns": [
+       "customer_id",
+       "store_id",
+       "channel"
+      ],
+      "side": "both"
+     },
+     {
+      "type": "text_case",
+      "id": "a13",
+      "enabled": true,
+      "columns": [
+       "customer_id",
+       "store_id",
+       "channel"
+      ],
+      "case": "upper"
+     },
+     {
+      "type": "formula",
+      "id": "a14",
+      "enabled": true,
+      "target": "channel",
+      "expression": "CASE WHEN channel IS NULL OR channel = '' THEN 'UNKNOWN' ELSE channel END"
+     },
+     {
+      "type": "formula",
+      "id": "a15",
+      "enabled": true,
+      "target": "is_refund",
+      "expression": "CASE WHEN CAST(amount_eur AS DOUBLE) < 0 THEN 1 ELSE 0 END"
+     },
+     {
+      "type": "formula",
+      "id": "a16",
+      "enabled": true,
+      "target": "txn_date",
+      "expression": "COALESCE(CAST(TRY_TO_TIMESTAMP(txn_date, 'yyyy-MM-dd') AS DATE), CAST(TRY_TO_TIMESTAMP(txn_date, 'dd.MM.yyyy') AS DATE))"
+     },
+     {
+      "type": "formula",
+      "id": "a17",
+      "enabled": true,
+      "target": "amount_eur",
+      "expression": "FLOOR(CAST(amount_eur AS DOUBLE) * 100 + 0.5) / 100"
+     }
+    ]
+   },
+   "inputs": [
+    "src_txn"
+   ]
+  },
+  {
+   "id": "f_txn",
+   "template": "filter",
+   "desc": "RemoveRowsOnEmpty x2",
+   "config": {
+    "condition": "customer_id IS NOT NULL AND customer_id <> '' AND txn_date IS NOT NULL"
+   },
+   "inputs": [
+    "prep_txn"
+   ]
+  },
+  {
+   "id": "src_dedup",
+   "template": "source",
+   "desc": "crm_customers_dedup",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_customers_dedup"
+    }
+   }
+  },
+  {
+   "id": "join_txn",
+   "template": "join",
+   "desc": "LEFT join, match_case true, right key dropped",
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "cross_join": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "f_txn",
+    "src_dedup"
+   ]
+  },
+  {
+   "id": "tenure",
+   "template": "prepare",
+   "desc": "computed column referencing unselected signup_date (kept in the join output)",
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a18",
+      "enabled": true,
+      "target": "tenure_at_txn",
+      "expression": "DATEDIFF(txn_date, signup_date)"
+     }
+    ]
+   },
+   "inputs": [
+    "join_txn"
+   ]
+  },
+  {
+   "id": "window_sql",
+   "template": "sql",
+   "desc": "no visual Window operator in v2 -> sql",
+   "config": {
+    "query": "SELECT txn_id, customer_id, txn_date, store_id, amount_eur, channel, is_refund, country_iso, tier_rank, tenure_at_txn, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY txn_date, txn_id) AS row_number, SUM(amount_eur) OVER (PARTITION BY customer_id ORDER BY txn_date, txn_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS amount_eur_running, DATEDIFF(txn_date, LAG(txn_date, 1) OVER (PARTITION BY customer_id ORDER BY txn_date, txn_id)) AS txn_date_lagdiff1 FROM tenure"
+   },
+   "inputs": [
+    "tenure"
+   ]
+  },
+  {
+   "id": "group_rfm",
+   "template": "aggregate",
+   "desc": "aggregate 2.0.0: COUNT_DISTINCT visual (was sql in baseline)",
+   "config": {
+    "group_bys": [
+     {
+      "expr": "customer_id"
+     },
+     {
+      "expr": "country_iso"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "txn_date"
+      },
+      "fn": "MAX",
+      "alias": "txn_date_max"
+     },
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "txn_id"
+      },
+      "fn": "COUNT",
+      "alias": "count"
+     },
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "amount_eur"
+      },
+      "fn": "SUM",
+      "alias": "amount_eur_sum"
+     },
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "amount_eur"
+      },
+      "fn": "AVG",
+      "alias": "amount_eur_avg"
+     },
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "amount_eur_running"
+      },
+      "fn": "MAX",
+      "alias": "amount_eur_running_max"
+     },
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "store_id"
+      },
+      "fn": "COUNT_DISTINCT",
+      "alias": "store_id_distinct"
+     },
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "is_refund"
+      },
+      "fn": "SUM",
+      "alias": "is_refund_sum"
+     },
+     {
+      "columnExpr": {
+       "type": "column",
+       "expr": "txn_date_lagdiff1"
+      },
+      "fn": "AVG",
+      "alias": "txn_date_lagdiff1_avg"
+     }
+    ]
+   },
+   "inputs": [
+    "window_sql"
+   ]
+  },
+  {
+   "id": "rfm_sql",
+   "template": "sql",
+   "desc": "NTILE/PERCENT_RANK: no visual operator -> sql (kept)",
+   "config": {
+    "query": "WITH g AS (SELECT customer_id, country_iso, txn_date_max, `count` AS n_txn, ROUND(amount_eur_sum, 2) AS amount_sum, amount_eur_avg AS avg_amount, amount_eur_running_max AS spend_running_max, store_id_distinct, is_refund_sum AS refund_count, txn_date_lagdiff1_avg AS avg_gap_days FROM group_rfm), s AS (SELECT *, NTILE(5) OVER (ORDER BY txn_date_max, customer_id) AS r_score, NTILE(5) OVER (ORDER BY n_txn, customer_id) AS f_score, NTILE(5) OVER (ORDER BY amount_sum, customer_id) AS m_score FROM g) SELECT customer_id, country_iso, txn_date_max, n_txn, amount_sum, avg_amount, spend_running_max, store_id_distinct, refund_count, avg_gap_days, r_score, f_score, m_score, CONCAT(CAST(r_score AS STRING), CAST(f_score AS STRING), CAST(m_score AS STRING)) AS rfm_code, PERCENT_RANK() OVER (ORDER BY amount_sum) AS m_pct, DENSE_RANK() OVER (ORDER BY amount_sum DESC) AS value_dense_rank FROM s"
+   },
+   "inputs": [
+    "group_rfm"
+   ]
+  },
+  {
+   "id": "out_crm_rfm",
+   "template": "output",
+   "desc": "exposed to CAMPAIGN_ANALYTICS",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "crm_rfm",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "rfm_sql"
+   ]
+  }
+ ]
+}

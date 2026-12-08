@@ -1,0 +1,18 @@
+{
+  "@type": "mappingTask",
+  "name": "mt_points_earn",
+  "mapping": "m_LO_POINTS_EARN",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "runtimeEnvironment": "Serverless_Loyalty_Prod",
+  "agentGroup": "serverless",
+  "inOutParameters": [],
+  "inputParameters": [],
+  "sessionOptions": {
+    "targetTruncate": true,
+    "errorHandling": "Stop",
+    "stopOnErrorRows": 0
+  },
+  "preSQL": [],
+  "postSQL": [],
+  "createdBy": "daphne.koch"
+}

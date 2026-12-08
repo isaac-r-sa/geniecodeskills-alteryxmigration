@@ -1,0 +1,41 @@
+{
+  "type": "window",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "weekly_store_sku",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "weekly_demand_features",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  },
+  "partitioning": {
+    "dimensions": [
+      {
+        "name": "week",
+        "type": "time",
+        "timeUnit": "ISOWEEK"
+      }
+    ],
+    "files": []
+  }
+}

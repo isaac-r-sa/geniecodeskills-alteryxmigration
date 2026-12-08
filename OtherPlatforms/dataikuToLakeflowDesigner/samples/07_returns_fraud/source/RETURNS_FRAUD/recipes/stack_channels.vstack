@@ -1,0 +1,30 @@
+{
+  "mode": "UNION",
+  "selectedColumns": [],
+  "addOriginColumn": true,
+  "originColumnName": "split_branch",
+  "originColumnMapping": [
+    {
+      "originDatasetName": "remote_returns",
+      "originColumnValue": "remote"
+    },
+    {
+      "originDatasetName": "store_returns",
+      "originColumnValue": "store"
+    }
+  ],
+  "virtualInputs": [
+    {
+      "index": 0,
+      "preFilter": {
+        "enabled": false
+      }
+    },
+    {
+      "index": 1,
+      "preFilter": {
+        "enabled": false
+      }
+    }
+  ]
+}

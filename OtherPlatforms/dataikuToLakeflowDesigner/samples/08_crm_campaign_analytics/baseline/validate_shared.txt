@@ -1,0 +1,33 @@
+--- crm_customers_dedup: sample of differing rows
+side | ROW_ID | CUSTOMER_ID | FIRST_NAME | COUNTRY_ISO | SIGNUP_DATE | LOYALTY_TIER | TIER_RANK | DISPLAY_NAME | TENURE_DAYS | SIGNUP_YEAR
+actual | 687.0 | C000582 |  | DE | 2023-06-06 | PLATINUM | 4.0 | Guest - C000582 | 1273.0 | 2023.0
+actual | 995.0 | C000851 |  | AT | 2019-04-06 | GOLD | 3.0 | Guest - C000851 | 2795.0 | 2019.0
+actual | 304.0 | C000253 |  | AT | 2025-02-15 | PLATINUM | 4.0 | Guest - C000253 | 653.0 | 2025.0
+actual | 600.0 | C000505 |  | AT | 2023-05-16 | STANDARD | 1.0 | Guest - C000505 | 1294.0 | 2023.0
+expected | 125.0 | C000105 | <null> | DE | 2023-07-23 | SILVER | 2.0 | Guest - C000105 | 1226.0 | 2023.0
+expected | 754.0 | C000637 | <null> | DE | 2025-04-11 | GOLD | 3.0 | Guest - C000637 | 598.0 | 2025.0
+expected | 335.0 | C000279 | <null> | DE | 2021-03-07 | BRONZE | 1.0 | Guest - C000279 | 2094.0 | 2021.0
+expected | 626.0 | C000527 | <null> | CH | 2026-03-01 | GOLD | 3.0 | Guest - C000527 | 274.0 | 2026.0
+--- crm_rfm: sample of differing rows
+side | CUSTOMER_ID | COUNTRY_ISO | TXN_DATE_MAX | N_TXN | AMOUNT_SUM | AVG_AMOUNT | SPEND_RUNNING_MAX | STORE_ID_DISTINCT | REFUND_COUNT | AVG_GAP_DAYS | R_SCORE | F_SCORE | M_SCORE | RFM_CODE | M_PCT | VALUE_DENSE_RANK
+actual | C000871 | DE | 2026-10-26 | 10.0 | 917.95 | 91.8 | 917.95 | 6.0 | 0.0 | 34.56 | 2.0 | 4.0 | 3.0 | 243 | 0.55 | 450.0
+actual | C000192 | DE | 2026-10-06 | 8.0 | 717.72 | 89.71 | 717.72 | 7.0 | 0.0 | 43.0 | 1.0 | 2.0 | 2.0 | 122 | 0.32 | 678.0
+actual | C000180 | AT | 2026-06-12 | 4.0 | 618.82 | 154.71 | 618.82 | 4.0 | 0.0 | 26.67 | 1.0 | 1.0 | 2.0 | 112 | 0.24 | 755.0
+actual | C000044 | AT | 2026-09-07 | 8.0 | 772.44 | 96.56 | 772.44 | 4.0 | 0.0 | 35.43 | 1.0 | 2.0 | 2.0 | 122 | 0.39 | 604.0
+expected | C000676 | AT | 2026-11-29 | 6.0 | 760.83 | 126.81 | 760.83 | 4.0 | 0.0 | 61.2 | 4.0 | 1.0 | 2.0 | 412 | 0.38 | 623.0
+expected | C000202 | AT | 2026-11-16 | 10.0 | 1275.45 | 127.55 | 1275.45 | 4.0 | 0.0 | 36.0 | 3.0 | 4.0 | 5.0 | 345 | 0.83 | 166.0
+expected | C000871 | DE | 2026-10-26 | 10.0 | 917.95 | 91.79 | 917.95 | 6.0 | 0.0 | 34.56 | 2.0 | 4.0 | 3.0 | 243 | 0.55 | 450.0
+expected | C000180 | AT | 2026-06-12 | 4.0 | 618.82 | 154.7 | 618.82 | 4.0 | 0.0 | 26.67 | 1.0 | 1.0 | 2.0 | 112 | 0.24 | 755.0
+
+FAIL  crm_customers_dedup                actual 900 rows | expected 900 rows | only-in-actual 76 | only-in-expected 76
+FAIL  crm_rfm                            actual 1000 rows | expected 1000 rows | only-in-actual 6 | only-in-expected 6
+PASS  campaign_treated                   actual 1850 rows | expected 1850 rows | only-in-actual 0 | only-in-expected 0
+PASS  campaign_control                   actual 921 rows | expected 921 rows | only-in-actual 0 | only-in-expected 0
+PASS  conversions_clean                  actual 2500 rows | expected 2500 rows | only-in-actual 0 | only-in-expected 0
+PASS  attribution_touch_de               actual 204 rows | expected 204 rows | only-in-actual 0 | only-in-expected 0
+PASS  attribution_touch_at               actual 134 rows | expected 134 rows | only-in-actual 0 | only-in-expected 0
+PASS  asof_last_touch_de                 actual 188 rows | expected 188 rows | only-in-actual 0 | only-in-expected 0
+PASS  asof_last_touch_at                 actual 128 rows | expected 128 rows | only-in-actual 0 | only-in-expected 0
+PASS  campaign_uplift                    actual 18 rows | expected 18 rows | only-in-actual 0 | only-in-expected 0
+
+8/10 outputs match

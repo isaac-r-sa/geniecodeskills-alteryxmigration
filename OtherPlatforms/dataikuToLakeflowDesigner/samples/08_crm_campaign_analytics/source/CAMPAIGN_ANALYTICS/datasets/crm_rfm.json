@@ -1,0 +1,84 @@
+{
+  "type": "Redshift",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "shared": {
+      "projectKey": "CRM_CORE",
+      "datasetName": "crm_rfm"
+    }
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "country_iso",
+        "type": "string"
+      },
+      {
+        "name": "txn_date_max",
+        "type": "date"
+      },
+      {
+        "name": "n_txn",
+        "type": "bigint"
+      },
+      {
+        "name": "amount_sum",
+        "type": "double"
+      },
+      {
+        "name": "avg_amount",
+        "type": "double"
+      },
+      {
+        "name": "spend_running_max",
+        "type": "double"
+      },
+      {
+        "name": "store_id_distinct",
+        "type": "bigint"
+      },
+      {
+        "name": "refund_count",
+        "type": "bigint"
+      },
+      {
+        "name": "avg_gap_days",
+        "type": "double"
+      },
+      {
+        "name": "r_score",
+        "type": "int"
+      },
+      {
+        "name": "f_score",
+        "type": "int"
+      },
+      {
+        "name": "m_score",
+        "type": "int"
+      },
+      {
+        "name": "rfm_code",
+        "type": "string"
+      },
+      {
+        "name": "m_pct",
+        "type": "double"
+      },
+      {
+        "name": "value_dense_rank",
+        "type": "bigint"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "shared",
+    "from CRM_CORE"
+  ]
+}

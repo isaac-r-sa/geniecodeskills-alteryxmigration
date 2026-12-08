@@ -1,0 +1,237 @@
+{
+ "name": "attribution_de",
+ "readme": "# ATTRIBUTION_APP country=DE (fixed: v2)\n\njoin@4 with match_case; non-equi via t0/t1 qualifiers; sql window; python merge_asof.",
+ "nodes": [
+  {
+   "id": "src_conv",
+   "template": "source",
+   "desc": "conversions_clean",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.conversions_clean"
+    }
+   }
+  },
+  {
+   "id": "src_rfm",
+   "template": "source",
+   "desc": "crm_rfm",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_rfm"
+    }
+   }
+  },
+  {
+   "id": "src_touch",
+   "template": "source",
+   "desc": "contacts_treated",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.contacts_treated"
+    }
+   }
+  },
+  {
+   "id": "f_rfm_cc",
+   "template": "filter",
+   "desc": "application pre-filter country=DE",
+   "config": {
+    "condition": "country_iso = 'DE'"
+   },
+   "inputs": [
+    "src_rfm"
+   ]
+  },
+  {
+   "id": "j_conv",
+   "template": "join",
+   "desc": "join_conv_rfm",
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "cross_join": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "src_conv",
+    "f_rfm_cc"
+   ]
+  },
+  {
+   "id": "j_touch",
+   "template": "join",
+   "desc": "touches for country",
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "cross_join": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "src_touch",
+    "f_rfm_cc"
+   ]
+  },
+  {
+   "id": "j_window",
+   "template": "join",
+   "desc": "non-equi: contact <= order <= contact + 14d (t0 = conv, t1 = touch)",
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "cross_join": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": "t1.contact_ts <= t0.order_ts AND t0.order_ts <= t1.contact_ts + INTERVAL 14 DAYS"
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "country_iso",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "j_conv",
+    "j_touch"
+   ]
+  },
+  {
+   "id": "touch_lag",
+   "template": "prepare",
+   "desc": "",
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a28",
+      "enabled": true,
+      "target": "touch_lag_seconds",
+      "expression": "CAST(unix_timestamp(order_ts) - unix_timestamp(contact_ts) AS BIGINT)"
+     }
+    ]
+   },
+   "inputs": [
+    "j_window"
+   ]
+  },
+  {
+   "id": "w_last",
+   "template": "sql",
+   "desc": "window: no visual operator -> sql (kept)",
+   "config": {
+    "query": "SELECT order_id, contact_id, campaign_id, customer_id, country_iso, touch_lag_seconds, COUNT(*) OVER (PARTITION BY order_id) AS n_touches, CASE WHEN ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY contact_ts DESC, contact_id DESC) = 1 THEN 1 ELSE 0 END AS last_touch_flag, FLOOR(order_amount / COUNT(*) OVER (PARTITION BY order_id) * 100 + 0.5) / 100 AS linear_credit_eur FROM touch_lag"
+   },
+   "inputs": [
+    "touch_lag"
+   ]
+  },
+  {
+   "id": "py_asof",
+   "template": "python",
+   "desc": "pandas merge_asof (no visual equivalent): kept as python",
+   "config": {
+    "code": "import pandas as pd\nconv = data[0].select('order_id', 'customer_id', 'order_ts').toPandas()\ntouch = data[1].select('contact_id', 'campaign_id', 'customer_id', 'contact_ts').toPandas()\nconv = conv.sort_values(['order_ts', 'order_id'], kind='mergesort')\ntouch = touch.sort_values(['contact_ts', 'contact_id'], kind='mergesort')\nout_pd = pd.merge_asof(conv, touch, left_on='order_ts', right_on='contact_ts', by='customer_id',\n                       direction='backward', tolerance=pd.Timedelta(days=14))\nout_pd = out_pd.dropna(subset=['contact_id'])[['order_id', 'customer_id', 'contact_id', 'campaign_id']]\nresult = spark.createDataFrame(out_pd.astype(str))\n"
+   },
+   "inputs": [
+    "j_conv",
+    "j_touch"
+   ]
+  },
+  {
+   "id": "out_attribution_touch_de",
+   "template": "output",
+   "desc": "attribution DE",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "attribution_touch_de",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "w_last"
+   ]
+  },
+  {
+   "id": "out_asof_last_touch_de",
+   "template": "output",
+   "desc": "merge_asof check DE",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "asof_last_touch_de",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "py_asof"
+   ]
+  }
+ ]
+}

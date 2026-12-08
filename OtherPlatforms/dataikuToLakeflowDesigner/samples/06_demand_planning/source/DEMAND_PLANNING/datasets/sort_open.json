@@ -1,0 +1,19 @@
+{
+  "type": "Snowflake",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "dwh_snowflake_demand",
+    "mode": "table",
+    "schema": "DEMAND",
+    "table": "SORT_OPEN"
+  },
+  "schema": {
+    "columns": [],
+    "userModified": false
+  },
+  "tags": [
+    "intermediate"
+  ],
+  "description": ""
+}

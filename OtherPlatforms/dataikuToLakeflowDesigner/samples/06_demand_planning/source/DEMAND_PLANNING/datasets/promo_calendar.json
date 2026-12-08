@@ -1,0 +1,44 @@
+{
+  "type": "Inline",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "editable": true,
+    "editableBy": "PLANNING_TEAM",
+    "rows": "data/promo_calendar.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "promo_id",
+        "type": "int"
+      },
+      {
+        "name": "sku_num",
+        "type": "int"
+      },
+      {
+        "name": "promo_start",
+        "type": "date"
+      },
+      {
+        "name": "promo_end",
+        "type": "date"
+      },
+      {
+        "name": "promo_type",
+        "type": "string"
+      },
+      {
+        "name": "promo_pct",
+        "type": "string"
+      }
+    ],
+    "userModified": true
+  },
+  "tags": [
+    "editable",
+    "promo"
+  ],
+  "description": "Promo calendar overrides maintained in the DSS editor."
+}

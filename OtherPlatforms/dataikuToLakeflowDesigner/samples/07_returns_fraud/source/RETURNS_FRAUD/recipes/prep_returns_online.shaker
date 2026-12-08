@@ -1,0 +1,159 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "maxProcessedMemTableBytes": -1,
+  "steps": [
+    {
+      "metaType": "GROUP",
+      "type": "GROUP",
+      "disabled": false,
+      "preview": false,
+      "name": "Payload",
+      "params": {}
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "JSONFlattener",
+      "params": {
+        "column": "return_payload",
+        "prefix": "pl_",
+        "keepOriginal": false
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnRenamer",
+      "params": {
+        "renamings": [
+          {
+            "from": "ship_address",
+            "to": "customer_address"
+          }
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "metaType": "GROUP",
+      "type": "GROUP",
+      "disabled": false,
+      "preview": false,
+      "name": "Enrich",
+      "params": {}
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "UserAgentParser",
+      "params": {
+        "column": "user_agent",
+        "prefix": "device_",
+        "outputs": [
+          "family"
+        ],
+        "manualOnly": true
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "GeoIP",
+      "params": {
+        "column": "client_ip",
+        "prefix": "ip_",
+        "outputs": [
+          "country"
+        ],
+        "manualOnly": true
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "NumericalCombinator",
+      "params": {
+        "mode": "SUBTRACT",
+        "columns": [
+          "pl_refund_amount",
+          "pl_restock_fee"
+        ],
+        "outputColumn": "refund_amount"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "GeoDistance",
+      "params": {
+        "latColumn": "return_lat",
+        "lonColumn": "return_lon",
+        "refLat": 50.1109,
+        "refLon": 8.6821,
+        "unit": "KM",
+        "outputColumn": "hub_distance_km"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "Unfold",
+      "params": {
+        "column": "pl_reason_code",
+        "values": [
+          "R03"
+        ],
+        "prefixDummy": "pl_reason_code_"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CustomPython",
+      "params": {
+        "code": "row[\"geo_class\"] = \"GEO\" if row.get(\"return_lat\") is not None else \"NO_GEO\"\n"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnsSelector",
+      "params": {
+        "mode": "REMOVE",
+        "columns": [
+          "return_payload",
+          "client_ip",
+          "user_agent",
+          "pl_refund_amount",
+          "pl_restock_fee",
+          "pl_reason_detail"
+        ]
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

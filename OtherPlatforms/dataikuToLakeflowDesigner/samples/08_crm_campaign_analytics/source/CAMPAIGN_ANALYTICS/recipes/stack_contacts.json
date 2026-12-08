@@ -1,0 +1,39 @@
+{
+  "type": "vstack",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_clean_r2",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_stacked",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "mode": "CUSTOM",
+    "addOriginColumn": true,
+    "originColumnName": "origin_dataset",
+    "originColumnMapping": {
+      "treated": "treatment_flag = 'T'",
+      "holdout": "treatment_flag = 'H'"
+    }
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

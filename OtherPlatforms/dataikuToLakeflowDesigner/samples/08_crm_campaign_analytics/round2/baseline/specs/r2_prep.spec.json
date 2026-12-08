@@ -1,0 +1,267 @@
+{
+ "name": "r2_prep",
+ "readme": "# r2_prep (baseline)",
+ "nodes": [
+  {
+   "id": "src_contacts_raw",
+   "template": "source",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_dku_03/raw/src/campaign_contacts_raw.csv",
+     "header": true
+    }
+   }
+  },
+  {
+   "id": "t_clean",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "contact_id",
+     "UPPER(TRIM(customer_id)) AS customer_id",
+     "UPPER(TRIM(campaign_id)) AS campaign_id",
+     "TO_TIMESTAMP(contact_ts, 'yyyy-MM-dd HH:mm:ss') AS contact_ts",
+     "UPPER(TRIM(channel)) AS channel",
+     "UPPER(TRIM(treatment_flag)) AS treatment_flag"
+    ]
+   },
+   "inputs": [
+    "src_contacts_raw"
+   ]
+  },
+  {
+   "id": "f_clean",
+   "template": "filter",
+   "config": {
+    "condition": "customer_id IS NOT NULL AND customer_id <> ''"
+   },
+   "inputs": [
+    "t_clean"
+   ]
+  },
+  {
+   "id": "out_clean",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_contacts_clean"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "f_t",
+   "template": "filter",
+   "config": {
+    "condition": "treatment_flag = 'T'"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "t_t",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "contact_id",
+     "campaign_id",
+     "customer_id",
+     "contact_ts",
+     "channel",
+     "treatment_flag",
+     "'treated' AS origin_dataset"
+    ]
+   },
+   "inputs": [
+    "f_t"
+   ]
+  },
+  {
+   "id": "f_h",
+   "template": "filter",
+   "config": {
+    "condition": "treatment_flag = 'H'"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "t_h",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "contact_id",
+     "customer_id",
+     "campaign_id",
+     "contact_ts",
+     "channel",
+     "treatment_flag",
+     "'holdout' AS origin_dataset"
+    ]
+   },
+   "inputs": [
+    "f_h"
+   ]
+  },
+  {
+   "id": "stack",
+   "template": "combine",
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL"
+   },
+   "inputs": [
+    "t_t",
+    "t_h"
+   ]
+  },
+  {
+   "id": "out_stacked",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_contacts_stacked"
+   },
+   "inputs": [
+    "stack"
+   ]
+  },
+  {
+   "id": "f_r0",
+   "template": "filter",
+   "config": {
+    "condition": "treatment_flag = 'T' AND channel = 'SMS'"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "f_r1",
+   "template": "filter",
+   "config": {
+    "condition": "treatment_flag = 'T' AND NOT (channel = 'SMS')"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "f_r2",
+   "template": "filter",
+   "config": {
+    "condition": "channel = 'SMS' AND NOT (treatment_flag = 'T')"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "out_r0",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_split_r0"
+   },
+   "inputs": [
+    "f_r0"
+   ]
+  },
+  {
+   "id": "out_r1",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_split_r1"
+   },
+   "inputs": [
+    "f_r1"
+   ]
+  },
+  {
+   "id": "out_r2",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_split_r2"
+   },
+   "inputs": [
+    "f_r2"
+   ]
+  },
+  {
+   "id": "topn_ties",
+   "template": "sql",
+   "config": {
+    "query": "SELECT contact_id, campaign_id, channel, rnk FROM (SELECT contact_id, campaign_id, channel, ROW_NUMBER() OVER (PARTITION BY campaign_id ORDER BY channel ASC) AS rnk FROM f_clean) WHERE rnk <= 1"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "out_topn",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_topn_ties"
+   },
+   "inputs": [
+    "topn_ties"
+   ]
+  },
+  {
+   "id": "sample_first",
+   "template": "sql",
+   "config": {
+    "query": "SELECT contact_id, campaign_id, customer_id FROM f_clean ORDER BY contact_id LIMIT 300"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "out_sample_first",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_sample_first"
+   },
+   "inputs": [
+    "sample_first"
+   ]
+  },
+  {
+   "id": "sample_hash",
+   "template": "sql",
+   "config": {
+    "query": "SELECT contact_id, campaign_id, customer_id FROM f_clean WHERE pmod(crc32(contact_id), 10) = 0"
+   },
+   "inputs": [
+    "f_clean"
+   ]
+  },
+  {
+   "id": "out_sample_hash",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_sample_hash"
+   },
+   "inputs": [
+    "sample_hash"
+   ]
+  }
+ ]
+}

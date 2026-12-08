@@ -1,0 +1,10 @@
+{
+  "applicationId": "ATTRIBUTION_APP",
+  "variables": [
+    {
+      "name": "country",
+      "type": "STRING",
+      "description": "ISO country code, e.g. DE or AT"
+    }
+  ]
+}

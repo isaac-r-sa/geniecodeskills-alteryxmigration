@@ -1,0 +1,14 @@
+
+PASS  returns_scored                     actual 2981 rows | expected 2981 rows | only-in-actual 0 | only-in-expected 0 | extra cols ['CUSTOMER_NAME', 'CUSTOMER_ADDRESS', 'RETURN_LAT', 'RETURN_LON', 'WATCH_RISK', 'EVENT_SEQ']
+PASS  returns_quarantine                 actual 272 rows | expected 272 rows | only-in-actual 0 | only-in-expected 0 | extra cols ['CUSTOMER_NAME', 'CUSTOMER_ADDRESS', 'RETURN_LAT', 'RETURN_LON', 'WATCH_RISK', 'EVENT_SEQ']
+PASS  customer_return_profile            actual 790 rows | expected 790 rows | only-in-actual 0 | only-in-expected 0
+PASS  customer_scored                    actual 790 rows | expected 790 rows | only-in-actual 0 | only-in-expected 0
+PASS  fraud_cases                        actual 40 rows | expected 40 rows | only-in-actual 0 | only-in-expected 0
+PASS  fraud_low_risk_sample              actual 20 rows | expected 20 rows | only-in-actual 0 | only-in-expected 0
+PASS  fraud_alerts                       actual 124 rows | expected 124 rows | only-in-actual 0 | only-in-expected 0
+PASS  store_risk_summary                 actual 37 rows | expected 37 rows | only-in-actual 0 | only-in-expected 0
+PASS  store_return_kpis                  actual 37 rows | expected 37 rows | only-in-actual 0 | only-in-expected 0
+PASS  weekly_return_rate                 actual 39 rows | expected 39 rows | only-in-actual 0 | only-in-expected 0
+PASS  fraud_daily_panel                  actual 9800 rows | expected 9800 rows | only-in-actual 0 | only-in-expected 0
+
+11/11 outputs match

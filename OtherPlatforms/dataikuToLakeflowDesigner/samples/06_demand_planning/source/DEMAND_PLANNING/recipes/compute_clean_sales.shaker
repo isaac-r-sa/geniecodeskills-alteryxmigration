@@ -1,0 +1,499 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "steps": [
+    {
+      "metaType": "GROUP",
+      "name": "normalize_keys",
+      "disabled": false,
+      "steps": [
+        {
+          "preview": false,
+          "metaType": "PROCESSOR",
+          "disabled": false,
+          "type": "StringTransformer",
+          "params": {
+            "appliesTo": "SINGLE_COLUMN",
+            "columns": [
+              "store_code"
+            ],
+            "mode": "TRIM"
+          },
+          "alwaysShowComment": false
+        },
+        {
+          "preview": false,
+          "metaType": "PROCESSOR",
+          "disabled": false,
+          "type": "StringTransformer",
+          "params": {
+            "appliesTo": "SINGLE_COLUMN",
+            "columns": [
+              "store_code"
+            ],
+            "mode": "TO_UPPER"
+          },
+          "alwaysShowComment": false
+        },
+        {
+          "preview": false,
+          "metaType": "PROCESSOR",
+          "disabled": false,
+          "type": "StringTransformer",
+          "params": {
+            "appliesTo": "SINGLE_COLUMN",
+            "columns": [
+              "sku_raw"
+            ],
+            "mode": "TRIM"
+          },
+          "alwaysShowComment": false
+        },
+        {
+          "preview": false,
+          "metaType": "PROCESSOR",
+          "disabled": false,
+          "type": "StringTransformer",
+          "params": {
+            "appliesTo": "SINGLE_COLUMN",
+            "columns": [
+              "channel"
+            ],
+            "mode": "TRIM"
+          },
+          "alwaysShowComment": false
+        },
+        {
+          "preview": false,
+          "metaType": "PROCESSOR",
+          "disabled": false,
+          "type": "StringTransformer",
+          "params": {
+            "appliesTo": "SINGLE_COLUMN",
+            "columns": [
+              "status"
+            ],
+            "mode": "TRIM"
+          },
+          "alwaysShowComment": false
+        },
+        {
+          "preview": false,
+          "metaType": "PROCESSOR",
+          "disabled": true,
+          "type": "StringTransformer",
+          "params": {
+            "appliesTo": "SINGLE_COLUMN",
+            "columns": [
+              "sku_raw"
+            ],
+            "mode": "TO_LOWER"
+          },
+          "alwaysShowComment": false
+        },
+        {
+          "preview": false,
+          "metaType": "PROCESSOR",
+          "disabled": true,
+          "type": "FillEmptyWithValue",
+          "params": {
+            "appliesTo": "SINGLE_COLUMN",
+            "columns": [
+              "promo_code"
+            ],
+            "value": "UNASSIGNED"
+          },
+          "alwaysShowComment": false
+        }
+      ],
+      "preview": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FilterOnValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "status"
+        ],
+        "mode": "KEEP_ROW",
+        "matchingMode": "SUBSTRING",
+        "values": [
+          "complet"
+        ],
+        "normalizationMode": "LOWERCASE"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FilterOnValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "sku_raw"
+        ],
+        "mode": "KEEP_ROW",
+        "matchingMode": "PATTERN",
+        "values": [
+          "\\s*sku-\\d{5}\\s*"
+        ],
+        "normalizationMode": "LOWERCASE"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "RegexpExtractor",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "sku_raw"
+        ],
+        "regex": "(\\d{5})",
+        "outputColumn": "sku_digits",
+        "group": 1
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "toNumber(sku_digits)",
+        "column": "sku_num"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FindReplace",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "channel"
+        ],
+        "output": "channel",
+        "matching": "FULL_STRING",
+        "normalization": "LOWERCASE",
+        "mapping": [
+          {
+            "from": "web",
+            "to": "WEB"
+          },
+          {
+            "from": "online",
+            "to": "WEB"
+          },
+          {
+            "from": "app",
+            "to": "WEB"
+          },
+          {
+            "from": "mobile",
+            "to": "WEB"
+          },
+          {
+            "from": "store",
+            "to": "STORE"
+          },
+          {
+            "from": "kiosk",
+            "to": "STORE"
+          },
+          {
+            "from": "pos",
+            "to": "STORE"
+          },
+          {
+            "from": "drive",
+            "to": "DRIVE"
+          },
+          {
+            "from": "delivery",
+            "to": "DELIVERY"
+          },
+          {
+            "from": "b2b",
+            "to": "B2B"
+          },
+          {
+            "from": "catering",
+            "to": "B2B"
+          },
+          {
+            "from": "call",
+            "to": "CALL"
+          }
+        ],
+        "stopAfterFirstMatch": true
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FillEmptyWithValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "channel"
+        ],
+        "value": "UNKNOWN"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnSplitter",
+      "params": {
+        "column": "store_code",
+        "separator": "-",
+        "outputColumns": [
+          "region_code",
+          "store_num"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "if(isBlank(discount_amt), 0, 1)",
+        "column": "has_disc"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FillEmptyWithValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "qty"
+        ],
+        "value": "0"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FillEmptyWithValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "discount_amt"
+        ],
+        "value": "0"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "DateParser",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "sale_ts"
+        ],
+        "formats": [
+          "yyyy-MM-dd HH:mm:ss",
+          "dd.MM.yyyy HH:mm",
+          "yyyy-MM-dd'T'HH:mm:ssXXX"
+        ],
+        "timezone": "Europe/Berlin",
+        "keepOriginal": false
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "RemoveRowsOnEmpty",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "sale_ts"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "DateParser",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "receipt_ts"
+        ],
+        "formats": [
+          "yyyy-MM-dd HH:mm:ss"
+        ],
+        "timezone": "Europe/Berlin",
+        "keepOriginal": false
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "DateDifference",
+      "params": {
+        "column1": "receipt_ts",
+        "column2": "sale_ts",
+        "unit": "DAYS",
+        "outputColumn": "days_to_receipt"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "toDate(sale_ts)",
+        "column": "day"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "datePart(day, 'dayofweek')",
+        "column": "dow_iso"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "inc(day, -(datePart(day, 'dayofweek') - 1), \"days\")",
+        "column": "week_start"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "if(dow_iso >= 6, 1, 0)",
+        "column": "is_weekend"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "substring(sku_raw, 0, 3)",
+        "column": "sku_prefix"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "expression": "round((qty * unit_price - discount_amt) * 100) / 100",
+        "column": "net_amount"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FillEmptyWithValue",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "promo_code"
+        ],
+        "value": "NONE"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "Unfold",
+      "params": {
+        "column": "channel",
+        "prefix": "ch_",
+        "values": [
+          "WEB",
+          "STORE",
+          "DRIVE",
+          "DELIVERY",
+          "B2B",
+          "CALL",
+          "pickup",
+          "UNKNOWN"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnsSelector",
+      "params": {
+        "mode": "REMOVE",
+        "columns": [
+          "status",
+          "sku_raw",
+          "sku_digits"
+        ]
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

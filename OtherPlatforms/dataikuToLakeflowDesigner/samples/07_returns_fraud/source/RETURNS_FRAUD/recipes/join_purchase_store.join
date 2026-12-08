@@ -1,0 +1,60 @@
+{
+  "virtualInputs": [
+    {
+      "index": 0,
+      "preFilter": {
+        "enabled": true,
+        "formula": "currency == \"EUR\""
+      }
+    },
+    {
+      "index": 1
+    }
+  ],
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "INNER",
+      "on": [
+        {
+          "column1": {
+            "name": "store_id",
+            "table": 0
+          },
+          "column2": {
+            "name": "store_id",
+            "table": 1
+          },
+          "type": "EQ"
+        }
+      ]
+    }
+  ],
+  "selectedColumns": [
+    {
+      "name": "purchase_id",
+      "table": 0
+    },
+    {
+      "name": "customer_id",
+      "table": 0
+    },
+    {
+      "name": "store_id",
+      "table": 0,
+      "alias": "purchase_store_id"
+    },
+    {
+      "name": "lat",
+      "table": 1,
+      "alias": "store_lat"
+    },
+    {
+      "name": "lon",
+      "table": 1,
+      "alias": "store_lon"
+    }
+  ],
+  "computedColumns": []
+}

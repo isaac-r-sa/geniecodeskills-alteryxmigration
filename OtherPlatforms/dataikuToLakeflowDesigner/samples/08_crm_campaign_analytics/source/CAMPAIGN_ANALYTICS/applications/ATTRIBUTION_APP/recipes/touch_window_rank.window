@@ -1,0 +1,30 @@
+{
+  "windows": [
+    {
+      "enablePartitioning": true,
+      "partitioningColumns": [
+        "order_id"
+      ],
+      "enableOrdering": true,
+      "orders": [
+        {
+          "column": "contact_ts",
+          "desc": true
+        },
+        {
+          "column": "contact_id",
+          "desc": true
+        }
+      ],
+      "rowNumber": true
+    }
+  ],
+  "values": [
+    {
+      "column": "order_id",
+      "agg": "COUNT",
+      "frame": "PARTITION",
+      "prefix": "n_touches"
+    }
+  ]
+}

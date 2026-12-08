@@ -1,0 +1,39 @@
+{
+  "type": "sampling",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_clean_r2",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sample_first",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "mode": "FIRST_N",
+    "n": 300,
+    "orderBy": [
+      {
+        "column": "contact_id"
+      }
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

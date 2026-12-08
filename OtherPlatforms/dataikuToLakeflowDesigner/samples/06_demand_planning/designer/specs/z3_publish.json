@@ -1,0 +1,149 @@
+{
+ "name": "z3_publish",
+ "readme": "# DEMAND_PLANNING / Publish (fixed)\nPandas EWM baseline (python), store x week rollup (aggregate, visual), Snowflake promo SQL rewritten.",
+ "nodes": [
+  {
+   "id": "src_weekly_store_sku",
+   "template": "source",
+   "desc": "table weekly_store_sku",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.weekly_store_sku"
+    }
+   }
+  },
+  {
+   "id": "src_sales_enriched",
+   "template": "source",
+   "desc": "table sales_enriched",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_01.sales_enriched"
+    }
+   }
+  },
+  {
+   "id": "env_config",
+   "template": "python",
+   "desc": "project variables (standard + local)",
+   "config": {
+    "code": "result = spark.createDataFrame([(\"2025-01-01\", \"2026-11-30\", \"FY27\", 0.3, 3)], [\"min_order_date\", \"analysis_end\", \"snapshot_label\", \"ewm_alpha\", \"top_n\"])"
+   }
+  },
+  {
+   "id": "baseline_forecast",
+   "template": "python",
+   "desc": "pandas EWM (no SQL form) -> python operator; NaN -> NULL; explicit schema",
+   "config": {
+    "code": "import math\nimport pandas as pd\npdf = data[0].toPandas()\npdf[\"week_start\"] = pd.to_datetime(pdf[\"week_start\"])\npdf = pdf.sort_values([\"store_code\", \"sku_num\", \"week_start\"])\nalpha = 0.3\ng = pdf.groupby([\"store_code\", \"sku_num\"])[\"net_amount_sum\"]\npdf[\"net_lag1\"] = g.shift(1)\npdf[\"roll4_prev\"] = g.transform(lambda x: x.rolling(4, min_periods=1).mean().shift(1))\npdf[\"forecast_ewm\"] = g.transform(lambda x: x.ewm(alpha=alpha, adjust=False).mean().shift(1))\npdf[\"abs_err\"] = (pdf[\"net_amount_sum\"] - pdf[\"forecast_ewm\"]).abs()\nout = pdf[[\"sku_num\", \"store_code\", \"week_start\", \"net_amount_sum\", \"net_lag1\", \"roll4_prev\", \"forecast_ewm\", \"abs_err\"]].astype(object)\nout = out.where(pd.notnull(out), None)\nout[\"week_start\"] = [w.date() for w in pd.to_datetime(out[\"week_start\"])]\nschema = (\"sku_num INT, store_code STRING, week_start DATE, net_amount_sum DOUBLE, net_lag1 DOUBLE, \"\n          \"roll4_prev DOUBLE, forecast_ewm DOUBLE, abs_err DOUBLE\")\nresult = spark.createDataFrame(out.values.tolist(), schema)\n"
+   },
+   "inputs": [
+    "src_weekly_store_sku"
+   ]
+  },
+  {
+   "id": "out_baseline_forecast",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "baseline_forecast"
+   },
+   "inputs": [
+    "baseline_forecast"
+   ]
+  },
+  {
+   "id": "aggregate_store_week_rollup",
+   "template": "aggregate",
+   "desc": "PySpark groupBy -> aggregate@2.0.0 (visual)",
+   "config": {
+    "group_bys": [
+     {
+      "expr": "store_code"
+     },
+     {
+      "expr": "week_start"
+     }
+    ],
+    "aggregations": [
+     {
+      "fn": "SUM",
+      "columnExpr": {
+       "expr": "net_amount_sum",
+       "type": "expr"
+      },
+      "alias": "net_total"
+     },
+     {
+      "fn": "COUNT_DISTINCT",
+      "columnExpr": {
+       "expr": "sku_num",
+       "type": "expr"
+      },
+      "alias": "skus"
+     },
+     {
+      "fn": "AVG",
+      "columnExpr": {
+       "expr": "net_amount_sum",
+       "type": "expr"
+      },
+      "alias": "avg_net_per_sku"
+     },
+     {
+      "fn": "MAX",
+      "columnExpr": {
+       "expr": "has_promo",
+       "type": "expr"
+      },
+      "alias": "any_promo"
+     }
+    ]
+   },
+   "inputs": [
+    "src_weekly_store_sku"
+   ]
+  },
+  {
+   "id": "out_store_week_rollup",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "store_week_rollup"
+   },
+   "inputs": [
+    "aggregate_store_week_rollup"
+   ]
+  },
+  {
+   "id": "sql_promo_lift",
+   "template": "sql",
+   "version": "1.0.0",
+   "desc": "Snowflake SQL rewritten; week_end cast to DATE",
+   "config": {
+    "query": "\n        WITH wk AS (\n          SELECT sku_num, store_code, week_start,\n                 CAST(SUM(net_amount) AS DECIMAL(12,2)) AS net_week,\n                 MAX(promo_flag) AS promo_any\n          FROM src_sales_enriched\n          GROUP BY sku_num, store_code, week_start)\n        SELECT sku_num, week_start, store_code, net_week,\n               IF(promo_any = 1, 'PROMO', 'REGULAR') AS price_mode,\n               CAST(DATEADD(day, 6, week_start) AS DATE) AS week_end,\n               snapshot_label\n        FROM wk CROSS JOIN env_config\n        QUALIFY ROW_NUMBER() OVER (PARTITION BY sku_num, week_start ORDER BY net_week DESC, store_code) = 1"
+   },
+   "inputs": [
+    "src_sales_enriched",
+    "env_config"
+   ]
+  },
+  {
+   "id": "out_promo_lift",
+   "template": "output",
+   "desc": "",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_01",
+    "table_name": "promo_lift"
+   },
+   "inputs": [
+    "sql_promo_lift"
+   ]
+  }
+ ]
+}

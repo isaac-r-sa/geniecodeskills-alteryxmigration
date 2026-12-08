@@ -1,0 +1,76 @@
+{
+  "run_name": "infa_03 baseline loyalty daily",
+  "tasks": [
+    {
+      "task_key": "m1_events",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/baseline/m_LO_EVENTS_FLATTEN.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "m2_member_masked",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/baseline/m_LO_MEMBER_MASKED.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "m6_member_scd2",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/baseline/m_LO_MEMBER_SCD2.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "m3_points_earn",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/baseline/m_LO_POINTS_EARN.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "m1_events"
+        },
+        {
+          "task_key": "m2_member_masked"
+        }
+      ]
+    },
+    {
+      "task_key": "m4_tier_requal",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/baseline/m_LO_TIER_REQUAL.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "m1_events"
+        },
+        {
+          "task_key": "m2_member_masked"
+        }
+      ]
+    },
+    {
+      "task_key": "m5_points_expiry",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/baseline/m_LO_POINTS_EXPIRY.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "m3_points_earn"
+        }
+      ]
+    },
+    {
+      "task_key": "m7_member_summary",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/infa_03_idmc_loyalty/baseline/m_LO_MEMBER_SUMMARY.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "m4_tier_requal"
+        },
+        {
+          "task_key": "m5_points_expiry"
+        }
+      ]
+    }
+  ]
+}

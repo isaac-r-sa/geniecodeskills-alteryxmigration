@@ -1,0 +1,40 @@
+{
+  "type": "fold",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "campaign_uplift",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "uplift_long",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "foldColumns": [
+      "treated_rate_pct",
+      "control_rate_pct",
+      "uplift_pp"
+    ],
+    "keyName": "metric_name",
+    "valueName": "metric_value",
+    "filter": "segment = 0"
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "type": "join",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_clean_r2",
+          "deps": []
+        },
+        {
+          "ref": "customers_dedup",
+          "deps": []
+        },
+        {
+          "ref": "crm_rfm",
+          "deps": []
+        },
+        {
+          "ref": "campaign_calendar",
+          "deps": []
+        },
+        {
+          "ref": "campaign_treated",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contact_enriched",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "chain": [
+      {
+        "left": 0,
+        "right": 1,
+        "type": "LEFT",
+        "on": [
+          "customer_id"
+        ]
+      },
+      {
+        "left": 0,
+        "right": 2,
+        "type": "LEFT",
+        "on": [
+          "customer_id"
+        ]
+      },
+      {
+        "left": 0,
+        "right": 3,
+        "type": "INNER",
+        "on": [
+          "campaign_id"
+        ]
+      },
+      {
+        "left": 0,
+        "right": 4,
+        "type": "LEFT",
+        "on": [
+          "campaign_id",
+          "customer_id"
+        ]
+      }
+    ],
+    "computedColumns": [
+      {
+        "name": "days_since_start",
+        "expression": "datediff(to_date(val(\"contact_ts\")), val(\"campaign_start\"))"
+      },
+      {
+        "name": "tenure_at_contact",
+        "expression": "diff(val(\"contact_ts\"), val(\"signup_date\"), \"days\")"
+      },
+      {
+        "name": "seg_label",
+        "expression": "concat_ws(\"-\", concat(\"M\", val(\"m_score\")), concat(\"R\", val(\"r_score\")))"
+      },
+      {
+        "name": "in_treated",
+        "expression": "if(isNull(val(\"t_customer_id\")), 0, 1)"
+      }
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

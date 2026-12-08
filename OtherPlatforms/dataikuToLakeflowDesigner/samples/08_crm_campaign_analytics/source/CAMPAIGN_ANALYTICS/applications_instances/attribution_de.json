@@ -1,0 +1,8 @@
+{
+  "applicationId": "ATTRIBUTION_APP",
+  "projectKey": "CAMPAIGN_ANALYTICS",
+  "baseParameters": {
+    "country": "DE"
+  },
+  "variablesFrom": "variables.json (standard + local)"
+}

@@ -1,0 +1,22 @@
+{
+  "mode": "CUSTOM",
+  "columnsSelection": [
+    "order_id",
+    "line_no",
+    "store_code",
+    "sku_num",
+    "day",
+    "channel",
+    "net_amount"
+  ],
+  "addOriginColumn": true,
+  "originColumnName": "source_split",
+  "originColumnMapping": {
+    "split_web": "WEB_SPLIT",
+    "split_store": "STORE_SPLIT"
+  },
+  "inputOrder": [
+    "split_web",
+    "split_store"
+  ]
+}

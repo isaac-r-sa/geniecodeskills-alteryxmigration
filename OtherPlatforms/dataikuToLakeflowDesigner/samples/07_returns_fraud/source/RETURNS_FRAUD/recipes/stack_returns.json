@@ -1,0 +1,43 @@
+{
+  "type": "vstack",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_online_folded",
+          "deps": []
+        },
+        {
+          "ref": "returns_instore_sync",
+          "deps": []
+        },
+        {
+          "ref": "returns_marketplace_prep",
+          "deps": []
+        },
+        {
+          "ref": "returns_legacy_prep",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_stacked_raw",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

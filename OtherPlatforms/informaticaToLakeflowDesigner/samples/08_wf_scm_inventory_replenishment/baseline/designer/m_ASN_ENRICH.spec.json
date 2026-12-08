@@ -1,0 +1,307 @@
+{
+ "name": "m_ASN_ENRICH",
+ "readme": "## m_ASN_ENRICH (s_m_ASN_ENRICH, wklt_SUPPLIER_LOOKUP)\nSupplier SCD2 range lookup + location SQL override.",
+ "nodes": [
+  {
+   "id": "src_stg_asn_line",
+   "template": "source",
+   "desc": "SRC stg_asn_line (from m_ASN_XML_LOAD)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.stg_asn_line"
+    }
+   }
+  },
+  {
+   "id": "src_dim_supplier",
+   "template": "source",
+   "desc": "DIM_SUPPLIER (shortcut to SCM_SHARED)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.dim_supplier"
+    }
+   }
+  },
+  {
+   "id": "exp_enrich",
+   "template": "prepare",
+   "desc": "EXP_ENRICH: DATE_DIFF hours, ADD_TO_DATE 'MM'",
+   "inputs": [
+    "src_stg_asn_line"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_enrich_0",
+      "enabled": true,
+      "target": "lead_hours",
+      "expression": "(unix_timestamp(receipt_ts) - unix_timestamp(ship_ts)) / 3600"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_enrich_1",
+      "enabled": true,
+      "target": "next_review_dt",
+      "expression": "ADD_MONTHS(ship_date, 1)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_enrich_2",
+      "enabled": true,
+      "target": "asn_seq",
+      "expression": "REGEXP_EXTRACT(asn_no, '^ASN-[0-9]{4}-([0-9]{6})$', 1)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_supplier_range",
+   "template": "join",
+   "desc": "LKP_SUPPLIER_SCD: equality + range condition, all candidate versions",
+   "inputs": [
+    "exp_enrich",
+    "src_dim_supplier"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "supplier_code",
+        "right": "supplier_code"
+       }
+      ],
+      "join_conditions": "t1.valid_from <= t0.ship_date AND t1.valid_to >= t0.ship_date"
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "supplier_code",
+        "checked": false
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "uniq_supplier_first",
+   "template": "unique",
+   "desc": "Use First Value: first version by VALID_FROM ASC per input row",
+   "inputs": [
+    "lkp_supplier_range"
+   ],
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "asn_no",
+     "line_no"
+    ],
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "valid_from",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "version_no",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_loc_master",
+   "template": "source",
+   "desc": "LOC_MASTER (lookup source)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.loc_master"
+    }
+   }
+  },
+  {
+   "id": "flt_loc_active",
+   "template": "filter",
+   "desc": "SQL override WHERE ACTIVE_FLAG = 'Y'",
+   "inputs": [
+    "src_loc_master"
+   ],
+   "config": {
+    "condition": "active_flag = 'Y'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "active_flag = 'Y'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "uniq_loc_latest",
+   "template": "unique",
+   "desc": "SQL override ORDER BY LOC_CODE, EFFECTIVE_FROM DESC, Use First Value",
+   "inputs": [
+    "flt_loc_active"
+   ],
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "loc_code"
+    ],
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "effective_from",
+       "type": "expr"
+      },
+      "sortBy": "DESC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_location",
+   "template": "join",
+   "desc": "LKP_LOCATION (left join, one row per location)",
+   "inputs": [
+    "uniq_supplier_first",
+    "uniq_loc_latest"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "loc_code",
+        "right": "loc_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "loc_code",
+        "checked": false
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_enriched",
+   "template": "transform",
+   "desc": "TGT ASN_LINE_ENRICHED column map",
+   "inputs": [
+    "lkp_location"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "asn_no"
+     },
+     {
+      "column": "line_no"
+     },
+     {
+      "column": "supplier_code"
+     },
+     {
+      "column": "supplier_name",
+      "alias": "supplier_name"
+     },
+     {
+      "column": "supplier_tier",
+      "alias": "supplier_tier"
+     },
+     {
+      "column": "loc_code"
+     },
+     {
+      "column": "loc_region"
+     },
+     {
+      "column": "loc_type"
+     },
+     {
+      "column": "ship_date"
+     },
+     {
+      "column": "sku_key"
+     },
+     {
+      "column": "qty"
+     },
+     {
+      "column": "unit_code"
+     },
+     {
+      "column": "lead_hours"
+     },
+     {
+      "column": "next_review_dt"
+     },
+     {
+      "column": "asn_seq"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_asn_line_enriched",
+   "template": "output",
+   "desc": "ASN_LINE_ENRICHED",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "asn_line_enriched",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_enriched"
+   ]
+  }
+ ]
+}

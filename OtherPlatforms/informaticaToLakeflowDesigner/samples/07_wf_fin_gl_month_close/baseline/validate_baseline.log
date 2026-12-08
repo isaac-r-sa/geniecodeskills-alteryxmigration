@@ -1,0 +1,22 @@
+--- interco_unmatched: sample of differing rows
+side | DOC_NO | COMPANY_CODE | COUNTERPARTY_CODE | AMOUNT_EUR | FISCAL_PERIOD
+expected | IC00000303 | PL05 | US04 | 29811.34 | 202611
+expected | IC00000099 | PL05 | AT02 | -34082.21 | 202611
+expected | IC00000224 | PL05 | US04 | 36384.02 | 202611
+expected | IC00000055 | CH03 | UK06 | -7817.25 | 202611
+
+PASS  stg_gl_journal_line                actual 3671 rows | expected 3671 rows | only-in-actual 0 | only-in-expected 0
+PASS  gl_journal_review                  actual 38 rows | expected 38 rows | only-in-actual 0 | only-in-expected 0
+PASS  err_gl_journal_line                actual 36 rows | expected 36 rows | only-in-actual 0 | only-in-expected 0
+PASS  stg_budget_line                    actual 4320 rows | expected 4320 rows | only-in-actual 0 | only-in-expected 0
+PASS  dim_account                        actual 323 rows | expected 323 rows | only-in-actual 0 | only-in-expected 0
+PASS  fact_gl_balance                    actual 1103 rows | expected 1103 rows | only-in-actual 0 | only-in-expected 0
+PASS  gl_balance_watch                   actual 8 rows | expected 8 rows | only-in-actual 0 | only-in-expected 0
+PASS  rej_gl_balance                     actual 17 rows | expected 17 rows | only-in-actual 0 | only-in-expected 0
+PASS  fact_interco_elim                  actual 93 rows | expected 93 rows | only-in-actual 0 | only-in-expected 0
+FAIL  interco_unmatched                  actual 0 rows | expected 69 rows | only-in-actual 0 | only-in-expected 69
+PASS  trial_balance_variance             actual 3099 rows | expected 3099 rows | only-in-actual 0 | only-in-expected 0
+PASS  top_variance_rank                  actual 18 rows | expected 18 rows | only-in-actual 0 | only-in-expected 0
+PASS  tb_company_check                   actual 6 rows | expected 6 rows | only-in-actual 0 | only-in-expected 0
+
+12/13 outputs match

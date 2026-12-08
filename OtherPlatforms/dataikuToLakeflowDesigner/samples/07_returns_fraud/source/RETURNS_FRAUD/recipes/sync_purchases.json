@@ -1,0 +1,42 @@
+{
+  "type": "sync",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "purchases",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "purchases_sync",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "casts": [
+      {
+        "column": "purchase_ts",
+        "type": "timestamp"
+      },
+      {
+        "column": "amount",
+        "type": "decimal(12,2)"
+      }
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

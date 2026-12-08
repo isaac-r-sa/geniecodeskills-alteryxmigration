@@ -1,0 +1,9 @@
+{
+  "runtimeEnvironments": [
+    {
+      "name": "Serverless_Loyalty_Prod",
+      "agentGroup": "serverless",
+      "timeZone": "Europe/Berlin"
+    }
+  ]
+}

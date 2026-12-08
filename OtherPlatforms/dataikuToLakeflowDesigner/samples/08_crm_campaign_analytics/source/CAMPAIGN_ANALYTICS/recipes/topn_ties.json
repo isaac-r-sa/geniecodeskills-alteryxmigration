@@ -1,0 +1,44 @@
+{
+  "type": "topn",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_clean_r2",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "topn_ties",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "keys": [
+      "campaign_id"
+    ],
+    "orders": [
+      {
+        "column": "channel",
+        "desc": false
+      }
+    ],
+    "firstRows": 1,
+    "keepTies": true,
+    "rowNumberColumn": null
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

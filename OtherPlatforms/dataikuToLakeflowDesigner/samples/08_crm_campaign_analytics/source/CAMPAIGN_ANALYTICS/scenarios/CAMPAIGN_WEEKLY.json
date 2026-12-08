@@ -1,0 +1,99 @@
+{
+  "name": "Campaign weekly",
+  "type": "step_based",
+  "active": true,
+  "triggers": [
+    {
+      "type": "dataset_change",
+      "params": {
+        "datasetRef": {
+          "projectKey": "CRM_CORE",
+          "datasetName": "crm_rfm"
+        },
+        "watchMode": "NEW_DATA"
+      }
+    }
+  ],
+  "params": {
+    "steps": [
+      {
+        "type": "check_dataset",
+        "name": "gate_rowcount",
+        "params": {
+          "dataset": "crm_rfm",
+          "checks": [
+            {
+              "type": "recordCount",
+              "minValue": 500
+            }
+          ]
+        }
+      },
+      {
+        "type": "metric_dataset",
+        "name": "gate_drift",
+        "params": {
+          "dataset": "crm_rfm",
+          "metric": "mean:amount_sum",
+          "check": {
+            "type": "drift",
+            "maxRelativeChange": 0.2,
+            "comparedTo": "previous_run"
+          }
+        }
+      },
+      {
+        "type": "python",
+        "name": "set_variables",
+        "params": {
+          "code": "dataiku.set_scenario_variables(build_attribution=('true' if int(scenario.get_variables()['standard']['min_contacts']) <= 1000 else 'false'))"
+        }
+      },
+      {
+        "type": "build_flowitem",
+        "name": "build_attribution",
+        "condition": "${build_attribution} == 'true'",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "attribution_touch_de"
+            },
+            {
+              "type": "DATASET",
+              "itemId": "attribution_touch_at"
+            }
+          ],
+          "jobType": "NON_RECURSIVE_FORCED_BUILD"
+        }
+      },
+      {
+        "type": "build_flowitem",
+        "name": "build_uplift",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "campaign_uplift"
+            }
+          ],
+          "jobType": "RECURSIVE_BUILD"
+        }
+      }
+    ]
+  },
+  "reporters": [
+    {
+      "messaging": {
+        "type": "slack",
+        "configuration": {
+          "channel": "#campaign-analytics",
+          "message": "weekly uplift ${outcome}"
+        }
+      },
+      "phase": "END",
+      "runConditionEnabled": false
+    }
+  ],
+  "webapp_note": "Dashboard webapp 'Campaign Uplift' reads campaign_uplift - MANUAL (not converted)."
+}

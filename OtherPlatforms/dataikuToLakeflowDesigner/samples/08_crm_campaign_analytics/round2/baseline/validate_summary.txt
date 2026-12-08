@@ -1,0 +1,17 @@
+Round-2 BASELINE (skill as-is, v1 generator). Recorded from validate_tol.py / validate.py runs BEFORE the fixed pass
+overwrote these tables (the fixed pass reuses the same output names). Job: round2/baseline/job.json; the baseline
+job run id was not captured (run_job.py prints only the failing task).
+
+Task status: r2_prep SUCCESS | r2_enrich SUCCESS | r2_misc SUCCESS | r2_fold FAILED (v1 unpivot DATATYPE_MISMATCH.STACK_COLUMN_DIFF_TYPES)
+
+target                    tol      shared   root cause
+r2_contacts_stacked       FAIL     FAIL     v1 combine unions by POSITION; holdout columns reordered -> 580 rows wrong
+r2_split_r0 / r1 / r2     PASS     PASS     skill's split guidance (exclusive NOT rules) is sufficient
+r2_topn_ties              FAIL     FAIL     ROW_NUMBER keeps 1 row per campaign; 1299 expected rows (ties) -> 3 actual
+r2_sample_first           PASS     PASS
+r2_sample_hash            PASS     PASS     deterministic crc32 substitute for DSS seeded random
+r2_contact_enriched       PASS     PASS     v1 5-way join chain with computed cols on unselected columns works
+r2_channel_pivot          COLUMNS  COLUMNS  v1 pivot: no dynamic top-N, no other_cnt aggregation (missing other_cnt)
+r2_uplift_long            ---      ---      fold task failed (see above), table not produced
+r2_customer_orders        FAIL     FAIL     COLLECT_LIST without ORDER BY: order_ids order differs (first/last ok)
+r2_date_funcs             FAIL     FAIL     DATE_TRUNC('MONTH') returns TIMESTAMP; DSS trunc(d,'month') is a DATE

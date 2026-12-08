@@ -1,0 +1,35 @@
+{
+  "type": "PostgreSQL",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "connection": "postgres_retail_dwh",
+    "mode": "table",
+    "schema": "ref",
+    "table": "reason_codes"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "code",
+        "type": "string"
+      },
+      {
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "name": "category",
+        "type": "string"
+      },
+      {
+        "name": "effective_from",
+        "type": "date"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ]
+}

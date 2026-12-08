@@ -1,0 +1,17 @@
+
+PASS  r2_contacts_stacked                actual 3603 rows | expected 3603 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_split_r0                        actual 1018 rows | expected 1018 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_split_r1                        actual 2005 rows | expected 2005 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_split_r2                        actual 355 rows | expected 355 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_topn_ties                       actual 1299 rows | expected 1299 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_sample_first                    actual 300 rows | expected 300 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_sample_hash                     actual 422 rows | expected 422 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_contact_enriched                actual 4000 rows | expected 4000 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_channel_pivot                   actual 3 rows | expected 3 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_uplift_long                     actual 9 rows | expected 9 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_customer_orders                 actual 891 rows | expected 891 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_date_funcs                      actual 900 rows | expected 900 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_attribution_touch_de            actual 204 rows | expected 204 rows | only-in-actual 0 | only-in-expected 0
+PASS  r2_attribution_touch_at            actual 134 rows | expected 134 rows | only-in-actual 0 | only-in-expected 0
+
+14/14 outputs match

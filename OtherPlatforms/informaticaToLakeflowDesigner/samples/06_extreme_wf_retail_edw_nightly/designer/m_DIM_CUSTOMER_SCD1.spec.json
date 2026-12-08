@@ -1,0 +1,555 @@
+{
+ "name": "m_DIM_CUSTOMER_SCD1",
+ "readme": "## m_DIM_CUSTOMER_SCD1 (wklt_STAGE_AND_DIMS)\nShortcuts MPLT_STD_CUSTOMER + nested MPLT_STD_CODE from EDW_SHARED inlined; INITCAP via inline custom operator; Update else Insert -> Output MERGE on CUSTOMER_SK.",
+ "nodes": [
+  {
+   "id": "env_config",
+   "template": "python",
+   "desc": "Parameter file wf_RETAIL_EDW_NIGHTLY.par: $$LOAD_DATE, $$HIGH_VALUE_EUR (job parameters in production)",
+   "config": {
+    "code": "result = spark.createDataFrame([(\"2025-12-31\", 150)], \"load_date string, high_value_eur int\")"
+   },
+   "inputs": []
+  },
+  {
+   "id": "sq_customers",
+   "template": "source",
+   "desc": "SQ_CUSTOMERS (Number Of Sorted Ports = 1 -> arrival order CUST_ID)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.src_customers"
+    }
+   }
+  },
+  {
+   "id": "mplt_std_customer_trim",
+   "template": "prepare",
+   "desc": "MPLT_STD_CUSTOMER: trim names before INITCAP",
+   "inputs": [
+    "sq_customers"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_trim_0",
+      "enabled": true,
+      "target": "first_nm_t",
+      "expression": "TRIM(first_nm)"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_trim_1",
+      "enabled": true,
+      "target": "last_nm_t",
+      "expression": "TRIM(last_nm)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "mplt_initcap",
+   "template": "inline_udo",
+   "udo": "infa_initcap",
+   "desc": "Informatica INITCAP semantics (inline custom operator, reusable)",
+   "config": {
+    "columns": "first_nm_t, last_nm_t"
+   },
+   "inputs": [
+    "mplt_std_customer_trim"
+   ]
+  },
+  {
+   "id": "mplt_std_customer",
+   "template": "prepare",
+   "desc": "MPLT_STD_CUSTOMER (+ nested MPLT_STD_CODE for the segment)",
+   "inputs": [
+    {
+     "node": "mplt_initcap",
+     "output_port": "data"
+    }
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_0",
+      "enabled": true,
+      "target": "o_CUSTOMER_ID",
+      "expression": "cust_id"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_1",
+      "enabled": true,
+      "target": "o_FULL_NAME",
+      "expression": "COALESCE(first_nm_t, '') || ' ' || COALESCE(last_nm_t, '')"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_2",
+      "enabled": true,
+      "target": "o_EMAIL",
+      "expression": "LOWER(TRIM(email_addr))"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_3",
+      "enabled": true,
+      "target": "o_COUNTRY",
+      "expression": "CASE UPPER(TRIM(country_txt)) WHEN 'DE' THEN 'DE' WHEN 'GERMANY' THEN 'DE' WHEN 'AT' THEN 'AT' WHEN 'AUSTRIA' THEN 'AT' WHEN 'CH' THEN 'CH' WHEN 'SCHWEIZ' THEN 'CH' WHEN 'NL' THEN 'NL' ELSE 'XX' END"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_4",
+      "enabled": true,
+      "target": "o_SEGMENT",
+      "expression": "CASE WHEN segment_cd IS NULL OR TRIM(segment_cd) = '' THEN 'UNKNOWN' ELSE UPPER(TRIM(segment_cd)) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_5",
+      "enabled": true,
+      "target": "o_PHONE",
+      "expression": "CASE WHEN phone IS NULL THEN NULL ELSE '+49 ' || REGEXP_REPLACE(REPLACE(REPLACE(phone, '+49', ''), '0049-', ''), '[^0-9]', '') END"
+     },
+     {
+      "type": "formula",
+      "id": "a_mplt_std_customer_6",
+      "enabled": true,
+      "target": "o_CREATED_DT",
+      "expression": "TRY_TO_DATE(created_yyyymmdd, 'yyyyMMdd')"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_map_profile",
+   "template": "transform",
+   "desc": "CUSTOMER_PROFILE ports",
+   "inputs": [
+    "mplt_std_customer"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "o_CUSTOMER_ID",
+      "alias": "CUSTOMER_ID"
+     },
+     {
+      "column": "o_FULL_NAME",
+      "alias": "FULL_NAME"
+     },
+     {
+      "column": "o_PHONE",
+      "alias": "PHONE"
+     },
+     {
+      "column": "o_CREATED_DT",
+      "alias": "CREATED_DT"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_customer_profile",
+   "template": "output",
+   "desc": "CUSTOMER_PROFILE (truncate + insert)",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "customer_profile",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "tgt_map_profile"
+   ]
+  },
+  {
+   "id": "lkp_dim_customer_src",
+   "template": "source",
+   "desc": "LKP_DIM_CUSTOMER: lookup on the target table",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.migration_skill_x.dim_customer"
+    }
+   }
+  },
+  {
+   "id": "lkp_dim_customer",
+   "template": "join",
+   "desc": "LKP_DIM_CUSTOMER",
+   "inputs": [
+    "mplt_std_customer",
+    "lkp_dim_customer_src"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "o_CUSTOMER_ID",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       },
+       {
+        "column": "last_update_dt",
+        "checked": false
+       },
+       {
+        "column": "etl_batch_id",
+        "checked": false
+       },
+       {
+        "column": "customer_sk",
+        "alias": "LKP_CUSTOMER_SK"
+       },
+       {
+        "column": "email",
+        "alias": "LKP_EMAIL"
+       },
+       {
+        "column": "segment",
+        "alias": "LKP_SEGMENT"
+       },
+       {
+        "column": "country",
+        "alias": "LKP_COUNTRY"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_hash",
+   "template": "prepare",
+   "desc": "EXP_HASH: MD5 change detection, NULL-as-empty concatenation",
+   "inputs": [
+    "lkp_dim_customer"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_hash_0",
+      "enabled": true,
+      "target": "v_NEW_HASH",
+      "expression": "MD5(COALESCE(o_EMAIL, '') || '|' || COALESCE(o_SEGMENT, '') || '|' || COALESCE(o_COUNTRY, ''))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_hash_1",
+      "enabled": true,
+      "target": "v_OLD_HASH",
+      "expression": "MD5(COALESCE(LKP_EMAIL, '') || '|' || COALESCE(LKP_SEGMENT, '') || '|' || COALESCE(LKP_COUNTRY, ''))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_hash_2",
+      "enabled": true,
+      "target": "o_ACTION",
+      "expression": "CASE WHEN LKP_CUSTOMER_SK IS NULL THEN 'I' WHEN v_NEW_HASH <> v_OLD_HASH THEN 'U' ELSE 'N' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jn_env",
+   "template": "join",
+   "desc": "parameters",
+   "inputs": [
+    "exp_hash",
+    "env_config"
+   ],
+   "config": {
+    "join_type": "inner",
+    "cross_join": true,
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "rtr_action_insert",
+   "template": "filter",
+   "desc": "RTR_ACTION group INSERT",
+   "inputs": [
+    "jn_env"
+   ],
+   "config": {
+    "condition": "o_ACTION = 'I'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "o_ACTION = 'I'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "seq_customer_sk",
+   "template": "sql",
+   "desc": "SEQ_CUSTOMER_SK (insert path only, persisted Current Value 1421, arrival order CUST_ID)",
+   "config": {
+    "query": "SELECT *, CAST(1421 - 1 + ROW_NUMBER() OVER (ORDER BY o_CUSTOMER_ID) AS DECIMAL(10,0)) AS NEXTVAL FROM rtr_action_insert"
+   },
+   "inputs": [
+    "rtr_action_insert"
+   ]
+  },
+  {
+   "id": "exp_ins",
+   "template": "prepare",
+   "desc": "EXP_INS -> UPD_INSERT (DD_INSERT)",
+   "inputs": [
+    "seq_customer_sk"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_ins_0",
+      "enabled": true,
+      "target": "customer_sk",
+      "expression": "NEXTVAL"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_ins_1",
+      "enabled": true,
+      "target": "last_update_dt",
+      "expression": "CAST(load_date AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_ins_2",
+      "enabled": true,
+      "target": "etl_batch_id",
+      "expression": "'NIGHTLY_' || DATE_FORMAT(CAST(load_date AS DATE), 'yyyyMMdd')"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rtr_action_update",
+   "template": "filter",
+   "desc": "RTR_ACTION group UPDATE",
+   "inputs": [
+    "jn_env"
+   ],
+   "config": {
+    "condition": "o_ACTION = 'U'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "o_ACTION = 'U'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_upd",
+   "template": "prepare",
+   "desc": "EXP_UPD -> UPD_UPDATE (DD_UPDATE)",
+   "inputs": [
+    "rtr_action_update"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_upd_0",
+      "enabled": true,
+      "target": "customer_sk",
+      "expression": "LKP_CUSTOMER_SK"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_upd_1",
+      "enabled": true,
+      "target": "last_update_dt",
+      "expression": "CAST(load_date AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_upd_2",
+      "enabled": true,
+      "target": "etl_batch_id",
+      "expression": "'NIGHTLY_' || DATE_FORMAT(CAST(load_date AS DATE), 'yyyyMMdd')"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ins_ports",
+   "template": "transform",
+   "desc": "DIM_CUSTOMER_INS ports",
+   "inputs": [
+    "exp_ins"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "customer_sk"
+     },
+     {
+      "column": "o_CUSTOMER_ID",
+      "alias": "customer_id"
+     },
+     {
+      "column": "o_EMAIL",
+      "alias": "email"
+     },
+     {
+      "column": "o_SEGMENT",
+      "alias": "segment"
+     },
+     {
+      "column": "o_COUNTRY",
+      "alias": "country"
+     },
+     {
+      "column": "last_update_dt"
+     },
+     {
+      "column": "etl_batch_id"
+     }
+    ]
+   }
+  },
+  {
+   "id": "upd_ports",
+   "template": "transform",
+   "desc": "DIM_CUSTOMER_UPD ports",
+   "inputs": [
+    "exp_upd"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "customer_sk"
+     },
+     {
+      "column": "o_CUSTOMER_ID",
+      "alias": "customer_id"
+     },
+     {
+      "column": "o_EMAIL",
+      "alias": "email"
+     },
+     {
+      "column": "o_SEGMENT",
+      "alias": "segment"
+     },
+     {
+      "column": "o_COUNTRY",
+      "alias": "country"
+     },
+     {
+      "column": "last_update_dt"
+     },
+     {
+      "column": "etl_batch_id"
+     }
+    ]
+   }
+  },
+  {
+   "id": "dim_changes",
+   "template": "combine",
+   "desc": "inserts + updates",
+   "inputs": [
+    "ins_ports",
+    "upd_ports"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "out_dim_customer",
+   "template": "output",
+   "desc": "DIM_CUSTOMER: Update else Insert -> Output MERGE on the primary key CUSTOMER_SK",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "migration_skill_x",
+    "table_name": "dim_customer",
+    "write_mode": "merge",
+    "merge_keys": [
+     "customer_sk"
+    ]
+   },
+   "inputs": [
+    "dim_changes"
+   ]
+  }
+ ],
+ "inline_udos": {
+  "infa_initcap": {
+   "description": "Informatica INITCAP word rules (delimiters: white space and non-alphanumeric)",
+   "properties": {
+    "columns": {
+     "type": "string",
+     "title": "Columns (comma separated)",
+     "default": ""
+    }
+   },
+   "code": "def run(config, inputs, spark):\n    \"\"\"Informatica INITCAP: upper-case the first letter of every word; words are delimited by white space\n    AND by any non-alphanumeric character (O'NEIL -> O'Neil, van-der berg -> Van-Der Berg). Spark initcap only\n    splits on white space.\"\"\"\n    from pyspark.sql import functions as F\n    df = inputs[\"data\"]\n    for c in [x.strip() for x in config[\"columns\"].split(\",\") if x.strip()]:\n        s = F.col(c)\n        df = df.withColumn(c, F.expr(\n            f\"CASE WHEN `{c}` IS NULL THEN NULL ELSE concat_ws('', transform(sequence(1, length(`{c}`)), i -> \"\n            f\"CASE WHEN i = 1 OR NOT substr(`{c}`, i - 1, 1) RLIKE '[\\\\\\\\p{{L}}\\\\\\\\p{{N}}]' THEN upper(substr(`{c}`, i, 1)) \"\n            f\"ELSE lower(substr(`{c}`, i, 1)) END)) END\"))\n    return {\"data\": df}\n"
+  }
+ }
+}

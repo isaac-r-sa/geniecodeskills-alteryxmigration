@@ -1,0 +1,48 @@
+{
+  "type": "Shared",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "sourceProjectKey": "MASTERDATA",
+    "sourceDatasetName": "products_curated",
+    "exposedObject": true
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "sku_num",
+        "type": "int"
+      },
+      {
+        "name": "sku_code",
+        "type": "string"
+      },
+      {
+        "name": "product_name",
+        "type": "string"
+      },
+      {
+        "name": "category",
+        "type": "string"
+      },
+      {
+        "name": "list_price",
+        "type": "string"
+      },
+      {
+        "name": "brand",
+        "type": "string"
+      },
+      {
+        "name": "supplier_code",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "shared",
+    "masterdata"
+  ],
+  "description": "Shared from project MASTERDATA (exposed object). Referenced as MASTERDATA.products_curated."
+}

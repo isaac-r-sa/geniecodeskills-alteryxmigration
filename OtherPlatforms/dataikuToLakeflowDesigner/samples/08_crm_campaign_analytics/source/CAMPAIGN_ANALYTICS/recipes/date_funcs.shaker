@@ -1,0 +1,30 @@
+{
+  "steps": [
+    {
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "outputColumn": "trial_end",
+        "expression": "inc(val(\"signup_date\"), 30, \"days\")"
+      }
+    },
+    {
+      "type": "CreateColumnWithGREL",
+      "params": {
+        "outputColumn": "signup_month",
+        "expression": "trunc(val(\"signup_date\"), \"month\")"
+      }
+    },
+    {
+      "type": "ColumnsSelector",
+      "params": {
+        "mode": "KEEP",
+        "columns": [
+          "customer_id",
+          "signup_date",
+          "trial_end",
+          "signup_month"
+        ]
+      }
+    }
+  ]
+}

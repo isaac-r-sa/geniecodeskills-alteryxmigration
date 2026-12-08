@@ -1,0 +1,54 @@
+{
+  "type": "Filesystem",
+  "managed": false,
+  "formatType": "csv",
+  "params": {
+    "connection": "fs_landing",
+    "path": "/fraud/landing/customers_raw.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "full_name",
+        "type": "string"
+      },
+      {
+        "name": "address",
+        "type": "string"
+      },
+      {
+        "name": "email",
+        "type": "string"
+      },
+      {
+        "name": "segment",
+        "type": "string"
+      },
+      {
+        "name": "country",
+        "type": "string"
+      },
+      {
+        "name": "tenure_start",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "style": "excel",
+    "charset": "utf8",
+    "skipRowsBeforeHeader": 0,
+    "parseHeaderRow": true
+  }
+}

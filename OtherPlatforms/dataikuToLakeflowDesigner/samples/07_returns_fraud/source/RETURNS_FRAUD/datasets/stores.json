@@ -1,0 +1,51 @@
+{
+  "type": "PostgreSQL",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "connection": "postgres_retail_dwh",
+    "mode": "table",
+    "schema": "ref",
+    "table": "stores"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "store_id",
+        "type": "string"
+      },
+      {
+        "name": "store_name",
+        "type": "string"
+      },
+      {
+        "name": "address",
+        "type": "string"
+      },
+      {
+        "name": "city",
+        "type": "string"
+      },
+      {
+        "name": "postcode",
+        "type": "string"
+      },
+      {
+        "name": "store_status",
+        "type": "string"
+      },
+      {
+        "name": "lat",
+        "type": "double"
+      },
+      {
+        "name": "lon",
+        "type": "double"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ]
+}

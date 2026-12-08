@@ -1,0 +1,83 @@
+{
+  "run_name": "dku02 RETURNS_FRAUD NIGHTLY_FRAUD_REFRESH (DSS scenario -> Lakeflow)",
+  "tasks": [
+    {
+      "task_key": "flow_main",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_02_returns_fraud/designer/RETURNS_FRAUD.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "check_fraud_cases",
+      "depends_on": [
+        {
+          "task_key": "flow_main"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_02_returns_fraud/designer/orchestration/check_fraud_cases.py"
+      }
+    },
+    {
+      "task_key": "compute_alert_threshold",
+      "depends_on": [
+        {
+          "task_key": "flow_main"
+        }
+      ],
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_02_returns_fraud/designer/orchestration/compute_alert_threshold.py"
+      }
+    },
+    {
+      "task_key": "warning_gate",
+      "depends_on": [
+        {
+          "task_key": "check_fraud_cases"
+        }
+      ],
+      "condition_task": {
+        "op": "EQUAL_TO",
+        "left": "{{tasks.check_fraud_cases.values.check_outcome}}",
+        "right": "WARNING"
+      }
+    },
+    {
+      "task_key": "rebuild_alerts",
+      "depends_on": [
+        {
+          "task_key": "compute_alert_threshold"
+        },
+        {
+          "task_key": "warning_gate",
+          "outcome": "true"
+        }
+      ],
+      "sql_task": {
+        "warehouse_id": "2070ab597ea5159d",
+        "parameters": {
+          "alert_threshold": "{{tasks.compute_alert_threshold.values.alert_threshold}}"
+        },
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_02_returns_fraud/designer/orchestration/rebuild_alerts.sql",
+          "source": "WORKSPACE"
+        }
+      }
+    },
+    {
+      "task_key": "publish_reporting",
+      "depends_on": [
+        {
+          "task_key": "check_fraud_cases"
+        },
+        {
+          "task_key": "rebuild_alerts"
+        }
+      ],
+      "run_if": "NONE_FAILED",
+      "run_job_task": {
+        "job_id": 850544153944550
+      }
+    }
+  ]
+}

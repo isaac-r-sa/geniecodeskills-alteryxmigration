@@ -1,0 +1,1 @@
+INSERT INTO daphnedemos_catalog.mig_cx_infa_02.ops_run_audit SELECT 'LANDING_CHECK', current_timestamp(), (SELECT COUNT(*) FROM read_files('/Volumes/daphnedemos_catalog/mig_cx_infa_02/raw/src/asn/*.xml', format => 'binaryFile'));

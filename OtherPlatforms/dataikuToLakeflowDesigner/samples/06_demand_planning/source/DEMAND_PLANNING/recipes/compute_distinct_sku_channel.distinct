@@ -1,0 +1,11 @@
+{
+  "keys": [
+    "sku_num",
+    "channel"
+  ],
+  "computeCount": true,
+  "countColumnName": "count",
+  "preFilter": {
+    "enabled": false
+  }
+}

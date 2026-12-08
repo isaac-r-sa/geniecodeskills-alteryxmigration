@@ -1,0 +1,210 @@
+{
+ "name": "r2_enrich",
+ "readme": "# r2_enrich (baseline)",
+ "nodes": [
+  {
+   "id": "src_clean",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.r2_contacts_clean"
+    }
+   }
+  },
+  {
+   "id": "src_dedup",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_customers_dedup"
+    }
+   }
+  },
+  {
+   "id": "src_rfm",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_rfm"
+    }
+   }
+  },
+  {
+   "id": "src_cal",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.campaign_calendar"
+    }
+   }
+  },
+  {
+   "id": "src_treated",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.campaign_treated"
+    }
+   }
+  },
+  {
+   "id": "j1",
+   "template": "join",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "left.customer_id = right.customer_id",
+    "expressions": [
+     "left.contact_id",
+     "left.campaign_id",
+     "left.customer_id",
+     "left.contact_ts",
+     "left.channel",
+     "left.treatment_flag",
+     "right.country_iso",
+     "right.signup_date"
+    ]
+   },
+   "inputs": [
+    "src_clean",
+    "src_dedup"
+   ]
+  },
+  {
+   "id": "j2",
+   "template": "join",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "left.customer_id = right.customer_id",
+    "expressions": [
+     "left.contact_id",
+     "left.campaign_id",
+     "left.customer_id",
+     "left.contact_ts",
+     "left.channel",
+     "left.treatment_flag",
+     "left.country_iso",
+     "left.signup_date",
+     "right.m_score",
+     "right.r_score"
+    ]
+   },
+   "inputs": [
+    "j1",
+    "src_rfm"
+   ]
+  },
+  {
+   "id": "j3",
+   "template": "join",
+   "config": {
+    "join_type": "inner",
+    "join_conditions": "left.campaign_id = right.campaign_id",
+    "expressions": [
+     "left.contact_id",
+     "left.campaign_id",
+     "left.customer_id",
+     "left.contact_ts",
+     "left.channel",
+     "left.treatment_flag",
+     "left.country_iso",
+     "left.signup_date",
+     "left.m_score",
+     "left.r_score",
+     "right.campaign_start"
+    ]
+   },
+   "inputs": [
+    "j2",
+    "src_cal"
+   ]
+  },
+  {
+   "id": "j4",
+   "template": "join",
+   "config": {
+    "join_type": "left",
+    "join_conditions": "left.campaign_id = right.campaign_id AND left.customer_id = right.customer_id",
+    "expressions": [
+     "left.contact_id",
+     "left.campaign_id",
+     "left.customer_id",
+     "left.country_iso",
+     "left.m_score",
+     "DATEDIFF(CAST(left.contact_ts AS DATE), left.campaign_start) AS days_since_start",
+     "DATEDIFF(CAST(left.contact_ts AS DATE), left.signup_date) AS tenure_at_contact",
+     "CONCAT_WS('-', CONCAT('M', left.m_score), CONCAT('R', left.r_score)) AS seg_label",
+     "CASE WHEN right.customer_id IS NULL THEN 0 ELSE 1 END AS in_treated"
+    ]
+   },
+   "inputs": [
+    "j3",
+    "src_treated"
+   ]
+  },
+  {
+   "id": "out_enriched",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_contact_enriched"
+   },
+   "inputs": [
+    "j4"
+   ]
+  },
+  {
+   "id": "p_sel",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "campaign_id",
+     "channel",
+     "contact_id"
+    ]
+   },
+   "inputs": [
+    "src_clean"
+   ]
+  },
+  {
+   "id": "p_piv",
+   "template": "pivot",
+   "config": {
+    "mode": "pivot",
+    "pivot_column": "channel",
+    "value_column": "contact_id",
+    "agg_fn": "COUNT"
+   },
+   "inputs": [
+    "p_sel"
+   ]
+  },
+  {
+   "id": "p_out",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "campaign_id",
+     "SMS AS SMS_cnt",
+     "EMAIL AS EMAIL_cnt"
+    ]
+   },
+   "inputs": [
+    "p_piv"
+   ]
+  },
+  {
+   "id": "out_pivot",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_channel_pivot"
+   },
+   "inputs": [
+    "p_out"
+   ]
+  }
+ ]
+}

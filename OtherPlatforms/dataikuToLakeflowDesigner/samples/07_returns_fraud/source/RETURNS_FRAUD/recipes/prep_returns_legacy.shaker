@@ -1,0 +1,89 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "maxProcessedMemTableBytes": -1,
+  "steps": [
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnRenamer",
+      "params": {
+        "renamings": [
+          {
+            "from": "ret_no",
+            "to": "return_id"
+          },
+          {
+            "from": "cust_nm",
+            "to": "customer_name"
+          },
+          {
+            "from": "cust_addr",
+            "to": "customer_address"
+          },
+          {
+            "from": "amt",
+            "to": "refund_amount"
+          },
+          {
+            "from": "rsn",
+            "to": "reason_code"
+          }
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "DateParser",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "ret_dt"
+        ],
+        "formats": [
+          "dd.MM.yyyy"
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnRenamer",
+      "params": {
+        "renamings": [
+          {
+            "from": "ret_dt",
+            "to": "return_ts"
+          }
+        ]
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "RemoveRowsOnEmpty",
+      "params": {
+        "appliesTo": "SINGLE_COLUMN",
+        "columns": [
+          "return_ts"
+        ]
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

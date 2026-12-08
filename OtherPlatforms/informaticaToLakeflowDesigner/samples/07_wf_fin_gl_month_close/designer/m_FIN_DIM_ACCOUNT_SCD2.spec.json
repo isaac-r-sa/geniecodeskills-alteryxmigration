@@ -1,0 +1,685 @@
+{
+ "name": "m_FIN_DIM_ACCOUNT_SCD2",
+ "readme": "## m_FIN_DIM_ACCOUNT_SCD2 (s_m_FIN_DIM_ACCOUNT_SCD2, nested worklet wklt_COA inside wklt_DIMS)\nSCD2 with MD5 change detection, self-join for parent description, DD_INSERT / DD_UPDATE (expire) / DD_DELETE. Designer has no row-level update strategy: final-state rebuild, DD_DELETE = removed rows not in the union.",
+ "nodes": [
+  {
+   "id": "src_coa",
+   "template": "source",
+   "desc": "SQ_COA_SNAPSHOT (shortcut FIN_SHARED)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_coa_snapshot"
+    }
+   }
+  },
+  {
+   "id": "exp_coa_normalize",
+   "template": "prepare",
+   "desc": "EXP_COA_NORMALIZE + reusable EXP_ACCT_KEY",
+   "inputs": [
+    "src_coa"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_coa_normalize_0",
+      "enabled": true,
+      "target": "account_code",
+      "expression": "LPAD(TRIM(acct_code), 8, '0')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_coa_normalize_1",
+      "enabled": true,
+      "target": "account_name",
+      "expression": "TRIM(acct_name)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_coa_normalize_2",
+      "enabled": true,
+      "target": "parent_account_code",
+      "expression": "NULLIF(TRIM(parent_acct_code), '')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_coa_normalize_3",
+      "enabled": true,
+      "target": "account_type",
+      "expression": "UPPER(TRIM(acct_type))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_coa_normalize_4",
+      "enabled": true,
+      "target": "status",
+      "expression": "UPPER(TRIM(status))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_coa_parent",
+   "template": "source",
+   "desc": "SRC_COA_PARENT_SELF (self-join, second instance)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_coa_snapshot"
+    }
+   }
+  },
+  {
+   "id": "exp_parent_key",
+   "template": "prepare",
+   "desc": "parent key and description from the second instance",
+   "inputs": [
+    "src_coa_parent"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_parent_key_0",
+      "enabled": true,
+      "target": "parent_key",
+      "expression": "LPAD(TRIM(acct_code), 8, '0')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parent_key_1",
+      "enabled": true,
+      "target": "parent_name_src",
+      "expression": "TRIM(acct_name)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_parent",
+   "template": "transform",
+   "desc": "parent side columns",
+   "inputs": [
+    "exp_parent_key"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "parent_key"
+     },
+     {
+      "column": "parent_name_src"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jnr_self_parent",
+   "template": "join",
+   "desc": "JNR_SELF_PARENT: detail outer, parent description",
+   "inputs": [
+    "exp_coa_normalize",
+    "sel_parent"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "parent_account_code",
+        "right": "parent_key"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_row_hash",
+   "template": "prepare",
+   "desc": "EXP_ROW_HASH: MD5 change detection over tracked attributes",
+   "inputs": [
+    "jnr_self_parent"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_row_hash_0",
+      "enabled": true,
+      "target": "parent_account_name",
+      "expression": "parent_name_src"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_row_hash_1",
+      "enabled": true,
+      "target": "row_hash",
+      "expression": "MD5(CONCAT(COALESCE(account_name, ''), '|', COALESCE(parent_account_code, ''), '|', COALESCE(account_type, ''), '|', COALESCE(parent_name_src, '')))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_active",
+   "template": "filter",
+   "desc": "Active snapshot rows",
+   "inputs": [
+    "exp_row_hash"
+   ],
+   "config": {
+    "condition": "status = 'ACTIVE'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "status = 'ACTIVE'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "src_dim_current",
+   "template": "source",
+   "desc": "LKP_DIM_ACCOUNT_CURRENT source (current rows)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.dim_account"
+    }
+   }
+  },
+  {
+   "id": "flt_dim_current",
+   "template": "filter",
+   "desc": "CURRENT_FLAG = 'Y'",
+   "inputs": [
+    "src_dim_current"
+   ],
+   "config": {
+    "condition": "current_flag = 'Y'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "current_flag = 'Y'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "jn_full_coa",
+   "template": "join",
+   "desc": "UPD_STRATEGY_ACCOUNT via full outer join: both = compare, left only = NEW, right only = DD_DELETE",
+   "inputs": [
+    "flt_active",
+    "flt_dim_current"
+   ],
+   "config": {
+    "join_type": "full",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "account_code",
+        "right": "account_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "account_sk",
+        "alias": "dim_sk"
+       },
+       {
+        "column": "account_code",
+        "alias": "dim_code"
+       },
+       {
+        "column": "account_name",
+        "alias": "dim_name"
+       },
+       {
+        "column": "parent_account_code",
+        "alias": "dim_parent"
+       },
+       {
+        "column": "parent_account_name",
+        "alias": "dim_parent_name"
+       },
+       {
+        "column": "account_type",
+        "alias": "dim_type"
+       },
+       {
+        "column": "valid_from",
+        "alias": "dim_valid_from"
+       },
+       {
+        "column": "valid_to",
+        "alias": "dim_valid_to"
+       },
+       {
+        "column": "current_flag",
+        "alias": "dim_flag"
+       },
+       {
+        "column": "row_hash",
+        "alias": "dim_hash"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_changed",
+   "template": "filter",
+   "desc": "DD_UPDATE: both sides, hash differs",
+   "inputs": [
+    "jn_full_coa"
+   ],
+   "config": {
+    "condition": "dim_hash IS NOT NULL AND row_hash <> dim_hash",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "dim_hash IS NOT NULL AND row_hash <> dim_hash"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "flt_unchanged",
+   "template": "filter",
+   "desc": "no change, keep current row",
+   "inputs": [
+    "jn_full_coa"
+   ],
+   "config": {
+    "condition": "dim_hash IS NOT NULL AND row_hash = dim_hash",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "dim_hash IS NOT NULL AND row_hash = dim_hash"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_unchanged",
+   "template": "transform",
+   "desc": "keep the current dimension row",
+   "inputs": [
+    "flt_unchanged"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "dim_sk",
+      "alias": "account_sk"
+     },
+     {
+      "column": "dim_code",
+      "alias": "account_code"
+     },
+     {
+      "column": "dim_name",
+      "alias": "account_name"
+     },
+     {
+      "column": "dim_parent",
+      "alias": "parent_account_code"
+     },
+     {
+      "column": "dim_parent_name",
+      "alias": "parent_account_name"
+     },
+     {
+      "column": "dim_type",
+      "alias": "account_type"
+     },
+     {
+      "column": "dim_valid_from",
+      "alias": "valid_from"
+     },
+     {
+      "column": "dim_valid_to",
+      "alias": "valid_to"
+     },
+     {
+      "column": "dim_flag",
+      "alias": "current_flag"
+     },
+     {
+      "column": "dim_hash",
+      "alias": "row_hash"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_expired",
+   "template": "transform",
+   "desc": "DD_UPDATE expire side: old version",
+   "inputs": [
+    "flt_changed"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "dim_sk",
+      "alias": "account_sk"
+     },
+     {
+      "column": "dim_code",
+      "alias": "account_code"
+     },
+     {
+      "column": "dim_name",
+      "alias": "account_name"
+     },
+     {
+      "column": "dim_parent",
+      "alias": "parent_account_code"
+     },
+     {
+      "column": "dim_parent_name",
+      "alias": "parent_account_name"
+     },
+     {
+      "column": "dim_type",
+      "alias": "account_type"
+     },
+     {
+      "column": "dim_valid_from",
+      "alias": "valid_from"
+     },
+     {
+      "column": "dim_hash",
+      "alias": "row_hash"
+     }
+    ]
+   }
+  },
+  {
+   "id": "prep_expired",
+   "template": "prepare",
+   "desc": "valid_to = load date - 1, current_flag = N",
+   "inputs": [
+    "sel_expired"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_prep_expired_0",
+      "enabled": true,
+      "target": "valid_to",
+      "expression": "DATE'2026-12-07'"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_expired_1",
+      "enabled": true,
+      "target": "current_flag",
+      "expression": "'N'"
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_new_keys",
+   "template": "filter",
+   "desc": "DD_INSERT: no current row",
+   "inputs": [
+    "jn_full_coa"
+   ],
+   "config": {
+    "condition": "dim_hash IS NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "dim_hash IS NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "sel_new_versions_changed",
+   "template": "transform",
+   "desc": "new version of changed accounts",
+   "inputs": [
+    "flt_changed"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "account_code",
+      "alias": "account_code"
+     },
+     {
+      "column": "account_name",
+      "alias": "account_name"
+     },
+     {
+      "column": "parent_account_code",
+      "alias": "parent_account_code"
+     },
+     {
+      "column": "parent_account_name",
+      "alias": "parent_account_name"
+     },
+     {
+      "column": "account_type",
+      "alias": "account_type"
+     },
+     {
+      "column": "row_hash",
+      "alias": "row_hash"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_new_keys",
+   "template": "transform",
+   "desc": "new accounts",
+   "inputs": [
+    "flt_new_keys"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "account_code",
+      "alias": "account_code"
+     },
+     {
+      "column": "account_name",
+      "alias": "account_name"
+     },
+     {
+      "column": "parent_account_code",
+      "alias": "parent_account_code"
+     },
+     {
+      "column": "parent_account_name",
+      "alias": "parent_account_name"
+     },
+     {
+      "column": "account_type",
+      "alias": "account_type"
+     },
+     {
+      "column": "row_hash",
+      "alias": "row_hash"
+     }
+    ]
+   }
+  },
+  {
+   "id": "cmb_insert_path",
+   "template": "combine",
+   "desc": "Insert path: new accounts + new versions of changed accounts",
+   "inputs": [
+    "sel_new_keys",
+    "sel_new_versions_changed"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "seq_account_sk",
+   "template": "sql",
+   "desc": "Sequence Generator on the insert path only: MAX(sk) + ROW_NUMBER over account_code; valid_from = load date",
+   "config": {
+    "query": "SELECT (SELECT COALESCE(MAX(account_sk), 1000) FROM daphnedemos_catalog.mig_cx_infa_01.dim_account)\n                 + ROW_NUMBER() OVER (ORDER BY account_code) AS account_sk,\n               account_code, account_name, parent_account_code, parent_account_name, account_type,\n               DATE'2026-12-08' AS valid_from, DATE'9999-12-31' AS valid_to, 'Y' AS current_flag, row_hash\n          FROM cmb_insert_path"
+   },
+   "inputs": [
+    "cmb_insert_path"
+   ]
+  },
+  {
+   "id": "src_dim_history",
+   "template": "source",
+   "desc": "dim_account history rows (current_flag = N)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.dim_account"
+    }
+   }
+  },
+  {
+   "id": "flt_history",
+   "template": "filter",
+   "desc": "history rows kept as they are",
+   "inputs": [
+    "src_dim_history"
+   ],
+   "config": {
+    "condition": "current_flag = 'N'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "current_flag = 'N'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "cmb_final_state",
+   "template": "combine",
+   "desc": "Final-state rebuild: history + unchanged + expired + new versions (REMOVED = DD_DELETE is not in the union)",
+   "inputs": [
+    "flt_history",
+    "sel_unchanged",
+    "prep_expired",
+    "seq_account_sk"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "out_dim_account",
+   "template": "output",
+   "desc": "DIM_ACCOUNT (overwrite = final state)",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "dim_account",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "cmb_final_state"
+   ]
+  }
+ ]
+}

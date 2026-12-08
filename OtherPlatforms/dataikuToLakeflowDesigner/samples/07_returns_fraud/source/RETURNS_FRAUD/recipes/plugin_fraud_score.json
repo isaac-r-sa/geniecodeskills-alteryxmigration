@@ -1,0 +1,41 @@
+{
+  "type": "fraud-score_score",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "customer_return_profile",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "customer_scored",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "weightCount": 0.1,
+    "capCount": 10,
+    "weightHighValue": 0.15,
+    "multiStoreMin": 3,
+    "multiStoreBonus": 0.2,
+    "farStoreKm": 5,
+    "farStorePenalty": 0.25,
+    "bandHigh": 0.8,
+    "bandMedium": 0.4
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

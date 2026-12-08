@@ -1,0 +1,52 @@
+{
+  "run_name": "dku_03 round2 designer",
+  "tasks": [
+    {
+      "task_key": "r2_prep",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/round2/designer/r2_prep.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "r2_enrich",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/round2/designer/r2_enrich.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "r2_prep"
+        }
+      ]
+    },
+    {
+      "task_key": "r2_misc",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/round2/designer/r2_misc.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "r2_fold",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/round2/designer/r2_fold.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "r2_attr_de",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/round2/designer/r2_attr.designer.ipynb",
+        "base_parameters": {
+          "country": "DE"
+        }
+      }
+    },
+    {
+      "task_key": "r2_attr_at",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/round2/designer/r2_attr.designer.ipynb",
+        "base_parameters": {
+          "country": "AT"
+        }
+      }
+    }
+  ]
+}

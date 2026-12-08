@@ -1,0 +1,39 @@
+{
+  "type": "python",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_scored",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "fraud_alerts",
+          "deps": []
+        },
+        {
+          "ref": "store_risk_summary",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "envSelection": {
+      "envMode": "INHERIT"
+    }
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

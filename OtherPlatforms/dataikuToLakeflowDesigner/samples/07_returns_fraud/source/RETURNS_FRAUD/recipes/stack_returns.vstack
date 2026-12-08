@@ -1,0 +1,50 @@
+{
+  "mode": "UNION",
+  "selectedColumns": [],
+  "addOriginColumn": true,
+  "originColumnName": "return_source",
+  "originColumnMapping": [
+    {
+      "originDatasetName": "returns_online_folded",
+      "originColumnValue": "online"
+    },
+    {
+      "originDatasetName": "returns_instore_sync",
+      "originColumnValue": "instore"
+    },
+    {
+      "originDatasetName": "returns_marketplace_prep",
+      "originColumnValue": "marketplace"
+    },
+    {
+      "originDatasetName": "returns_legacy_prep",
+      "originColumnValue": "legacy"
+    }
+  ],
+  "virtualInputs": [
+    {
+      "index": 0,
+      "preFilter": {
+        "enabled": false
+      }
+    },
+    {
+      "index": 1,
+      "preFilter": {
+        "enabled": false
+      }
+    },
+    {
+      "index": 2,
+      "preFilter": {
+        "enabled": false
+      }
+    },
+    {
+      "index": 3,
+      "preFilter": {
+        "enabled": false
+      }
+    }
+  ]
+}

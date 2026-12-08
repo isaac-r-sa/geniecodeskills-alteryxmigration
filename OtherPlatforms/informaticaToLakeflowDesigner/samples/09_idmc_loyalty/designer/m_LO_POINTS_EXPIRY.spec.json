@@ -1,0 +1,320 @@
+{
+ "name": "m_LO_POINTS_EXPIRY",
+ "readme": "## m_LO_POINTS_EXPIRY (fixed)\nIDMC mapping m_LO_POINTS_EXPIRY. See LEARNINGS.md.",
+ "nodes": [
+  {
+   "id": "src_ledger",
+   "template": "source",
+   "desc": "lo_points_ledger",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_points_ledger"
+    }
+   }
+  },
+  {
+   "id": "agg_debit",
+   "template": "aggregate",
+   "desc": "AGG_DEBIT",
+   "inputs": [
+    "src_ledger"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "member_id",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN points < 0 THEN -points ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "debit_total"
+     },
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN ledger_type = 'EARN' THEN points ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "earned_total"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jnr_debit",
+   "template": "join",
+   "desc": "JNR_DEBIT (lots x member debit total)",
+   "inputs": [
+    "src_ledger",
+    "agg_debit"
+   ],
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "member_id",
+        "right": "member_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "fifo",
+   "template": "sql",
+   "desc": "EXP_FIFO + SRT_LOTS: FIFO via window SUM (row-order dependent, skill Step 4.4 -> sql window)",
+   "inputs": [
+    "jnr_debit"
+   ],
+   "config": {
+    "query": "SELECT member_id, ledger_id, earn_date, points, LEAST(GREATEST(debit_total - cum_before, 0), points) AS consumed, points - LEAST(GREATEST(debit_total - cum_before, 0), points) AS remaining, CASE WHEN ADD_MONTHS(earn_date, 12) <= (SELECT MAX(as_of) FROM daphnedemos_catalog.mig_cx_infa_03.lo_run_control) THEN 1 ELSE 0 END AS is_expired FROM (SELECT member_id, ledger_id, earn_date, points, debit_total, COALESCE(SUM(CASE WHEN ledger_type = 'EARN' THEN points ELSE 0 END) OVER (PARTITION BY member_id ORDER BY earn_date, ledger_id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS cum_before FROM jnr_debit WHERE ledger_type = 'EARN')"
+   }
+  },
+  {
+   "id": "agg_expiry",
+   "template": "aggregate",
+   "desc": "AGG_EXPIRY",
+   "inputs": [
+    "fifo"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "member_id",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN is_expired = 1 THEN remaining ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "points_expired"
+     },
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN is_expired = 0 THEN remaining ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "points_balance"
+     },
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN is_expired = 1 AND remaining > 0 THEN 1 ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "lots_expired"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_expiry",
+   "template": "sql",
+   "desc": "TGT_lo_points_expiry columns",
+   "inputs": [
+    "agg_expiry",
+    "agg_debit"
+   ],
+   "config": {
+    "query": "SELECT d.member_id, d.earned_total AS points_earned, d.debit_total AS points_debited, COALESCE(e.points_expired, 0) AS points_expired, COALESCE(e.points_balance, 0) AS points_balance, CAST(COALESCE(e.lots_expired, 0) AS INT) AS lots_expired FROM agg_debit d LEFT JOIN agg_expiry e ON d.member_id = e.member_id"
+   }
+  },
+  {
+   "id": "out_expiry",
+   "template": "output",
+   "desc": "TGT_lo_points_expiry",
+   "inputs": [
+    "tgt_expiry"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_points_expiry",
+    "write_mode": "overwrite"
+   }
+  },
+  {
+   "id": "rd_a",
+   "template": "source",
+   "desc": "lo_stg_redemption",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_stg_redemption"
+    }
+   }
+  },
+  {
+   "id": "rd_b",
+   "template": "source",
+   "desc": "lo_stg_redemption",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_stg_redemption"
+    }
+   }
+  },
+  {
+   "id": "jnr_24h",
+   "template": "join",
+   "desc": "JNR_SELF_24H",
+   "inputs": [
+    "rd_a",
+    "rd_b"
+   ],
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "member_id",
+        "right": "member_id"
+       }
+      ],
+      "join_conditions": "t1.redeem_ts <= t0.redeem_ts AND t1.redeem_ts >= t0.redeem_ts - INTERVAL 24 HOURS"
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "agg_24h",
+   "template": "aggregate",
+   "desc": "AGG_24H",
+   "inputs": [
+    "jnr_24h"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "redeem_id",
+      "type": "expr"
+     },
+     {
+      "expr": "member_id",
+      "type": "expr"
+     },
+     {
+      "expr": "redeem_ts",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "1",
+       "type": "expr"
+      },
+      "fn": "COUNT",
+      "alias": "redemptions_24h"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fraud",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "agg_24h"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "fraud_0",
+      "enabled": true,
+      "target": "fraud_flag",
+      "expression": "CASE WHEN redemptions_24h > 3 THEN 'Y' ELSE 'N' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_fraud",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "fraud"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "redeem_id"
+     },
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "redeem_ts"
+     },
+     {
+      "column": "redemptions_24h"
+     },
+     {
+      "column": "fraud_flag"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_fraud",
+   "template": "output",
+   "desc": "TGT_lo_fraud_flag",
+   "inputs": [
+    "tgt_fraud"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_fraud_flag",
+    "write_mode": "overwrite"
+   }
+  }
+ ]
+}

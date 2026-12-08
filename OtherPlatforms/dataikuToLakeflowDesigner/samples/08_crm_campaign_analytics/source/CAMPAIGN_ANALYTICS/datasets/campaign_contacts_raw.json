@@ -1,0 +1,41 @@
+{
+  "type": "UploadedFiles",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "path": "campaign/contacts.csv",
+    "format": "csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "contact_id",
+        "type": "string"
+      },
+      {
+        "name": "campaign_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "contact_ts",
+        "type": "string"
+      },
+      {
+        "name": "channel",
+        "type": "string"
+      },
+      {
+        "name": "treatment_flag",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "keys": [
+    "store_code",
+    "store_name",
+    "region",
+    "format",
+    "open_date",
+    "active_flag"
+  ],
+  "computeCount": true,
+  "countColumnName": "count",
+  "preFilter": {
+    "enabled": false
+  }
+}

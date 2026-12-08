@@ -1,0 +1,15 @@
+{
+  "connections": [
+    {
+      "name": "ADLS_RAW",
+      "type": "Flat File",
+      "location": "/Volumes/daphnedemos_catalog/mig_cx_infa_03/raw/src"
+    },
+    {
+      "name": "UC_LOYALTY",
+      "type": "Databricks",
+      "catalog": "daphnedemos_catalog",
+      "schema": "mig_cx_infa_03"
+    }
+  ]
+}

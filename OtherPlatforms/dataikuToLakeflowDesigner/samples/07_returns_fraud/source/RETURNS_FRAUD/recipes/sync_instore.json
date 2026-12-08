@@ -1,0 +1,50 @@
+{
+  "type": "sync",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_instore",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_instore_sync",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "casts": [
+      {
+        "column": "return_ts",
+        "type": "timestamp"
+      },
+      {
+        "column": "refund_amount",
+        "type": "decimal(12,2)"
+      },
+      {
+        "column": "return_lat",
+        "type": "double"
+      },
+      {
+        "column": "return_lon",
+        "type": "double"
+      }
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

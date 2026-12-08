@@ -1,0 +1,45 @@
+{
+  "type": "pivot",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "contacts_clean_r2",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "channel_pivot",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "pivotColumn": "channel",
+    "valueColumn": "contact_id",
+    "aggregation": "COUNT",
+    "dynamicValues": {
+      "mostFrequent": 2
+    },
+    "otherColumnsAggregation": {
+      "name": "other_cnt",
+      "fn": "COUNT"
+    },
+    "groupBy": [
+      "campaign_id"
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

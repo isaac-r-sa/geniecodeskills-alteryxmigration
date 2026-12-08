@@ -1,0 +1,285 @@
+{
+ "name": "m_STORE_REPLEN_KPI",
+ "readme": "## m_STORE_REPLEN_KPI (s_m_STORE_REPLEN_KPI, wklt_KPI_RANK)\nAggregator, ranks, union.",
+ "nodes": [
+  {
+   "id": "src_inv_dos_oos",
+   "template": "source",
+   "desc": "SRC INV_DOS_OOS (from m_INV_SNAPSHOT_DELTA_DOS)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_02.inv_dos_oos"
+    }
+   }
+  },
+  {
+   "id": "flt_today_scope",
+   "template": "filter",
+   "desc": "Filter: today's snapshot, $$STORE_SCOPE = 'ALL'",
+   "inputs": [
+    "src_inv_dos_oos"
+   ],
+   "config": {
+    "condition": "snapshot_date = DATE '2026-12-07'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "snapshot_date = DATE '2026-12-07'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "srt_loc_sku",
+   "template": "sort",
+   "desc": "Sorter (location, SKU) for the sorted aggregator and the ranks",
+   "inputs": [
+    "flt_today_scope"
+   ],
+   "config": {
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "loc_code",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     },
+     {
+      "columnExpr": {
+       "expr": "sku_key",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "agg_store_kpi",
+   "template": "aggregate",
+   "desc": "AGG_STORE_KPI: conditional aggregates, MEDIAN, PERCENTILE, FIRST/LAST",
+   "inputs": [
+    "srt_loc_sku"
+   ],
+   "config": {
+    "group_bys": [
+     {
+      "expr": "loc_code",
+      "type": "expr"
+     }
+    ],
+    "aggregations": [
+     {
+      "columnExpr": {
+       "expr": "sku_key",
+       "type": "expr"
+      },
+      "fn": "COUNT",
+      "alias": "n_skus"
+     },
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN on_hand_qty <= 0 THEN 1 ELSE 0 END",
+       "type": "expr"
+      },
+      "fn": "SUM",
+      "alias": "oos_skus"
+     },
+     {
+      "columnExpr": {
+       "expr": "CASE WHEN oos_streak > 2 THEN sku_key END",
+       "type": "expr"
+      },
+      "fn": "COUNT",
+      "alias": "oos_skus_gt2"
+     },
+     {
+      "columnExpr": {
+       "expr": "days_of_supply",
+       "type": "expr"
+      },
+      "fn": "MEDIAN",
+      "alias": "median_dos"
+     },
+     {
+      "columnExpr": {
+       "expr": "days_of_supply",
+       "type": "expr"
+      },
+      "fn": "PERCENTILE",
+      "alias": "p90_dos",
+      "percentage": 0.9
+     },
+     {
+      "columnExpr": {
+       "expr": "sku_key",
+       "type": "expr"
+      },
+      "fn": "FIRST",
+      "alias": "first_sku"
+     },
+     {
+      "columnExpr": {
+       "expr": "sku_key",
+       "type": "expr"
+      },
+      "fn": "LAST",
+      "alias": "last_sku"
+     },
+     {
+      "columnExpr": {
+       "expr": "oos_streak",
+       "type": "expr"
+      },
+      "fn": "MAX",
+      "alias": "max_oos_streak"
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_kpi_round",
+   "template": "prepare",
+   "desc": "ROUND of MEDIAN/PERCENTILE through DECIMAL(38,9)",
+   "inputs": [
+    "agg_store_kpi"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_round_0",
+      "enabled": true,
+      "target": "median_dos",
+      "expression": "ROUND(CAST(median_dos AS DECIMAL(38,9)), 2)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_kpi_round_1",
+      "enabled": true,
+      "target": "p90_dos",
+      "expression": "ROUND(CAST(p90_dos AS DECIMAL(38,9)), 2)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_kpi",
+   "template": "transform",
+   "desc": "TGT STORE_REPLEN_KPI",
+   "inputs": [
+    "exp_kpi_round"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "loc_code",
+      "alias": "loc_code"
+     },
+     {
+      "column": "n_skus"
+     },
+     {
+      "column": "oos_skus"
+     },
+     {
+      "column": "oos_skus_gt2",
+      "alias": "oos_skus_gt2"
+     },
+     {
+      "column": "median_dos"
+     },
+     {
+      "column": "p90_dos"
+     },
+     {
+      "column": "first_sku"
+     },
+     {
+      "column": "last_sku"
+     },
+     {
+      "column": "max_oos_streak"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_store_replen_kpi",
+   "template": "output",
+   "desc": "STORE_REPLEN_KPI",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "store_replen_kpi",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_kpi"
+   ]
+  },
+  {
+   "id": "rnk_top_oos_streak",
+   "template": "sql",
+   "desc": "RNK Top 3 by OOS streak per location (headless: RANK index, ROW_NUMBER <= 3 cutoff)",
+   "config": {
+    "query": "SELECT loc_code, 'TOP_OOS_STREAK' AS rank_kind, rk AS rank_index, sku_key, oos_streak, days_of_supply\nFROM (SELECT loc_code, sku_key, oos_streak, days_of_supply,\n             RANK() OVER (PARTITION BY loc_code ORDER BY oos_streak DESC) AS rk\n      FROM srt_loc_sku WHERE oos_streak > 0)\nWHERE rk <= 3"
+   },
+   "inputs": [
+    "srt_loc_sku"
+   ]
+  },
+  {
+   "id": "rnk_bottom_dos",
+   "template": "sql",
+   "desc": "RNK Bottom 2 by days of supply per location (non-null only)",
+   "config": {
+    "query": "SELECT loc_code, 'BOTTOM_DOS' AS rank_kind, rk AS rank_index, sku_key, oos_streak, days_of_supply\nFROM (SELECT loc_code, sku_key, oos_streak, days_of_supply,\n             RANK() OVER (PARTITION BY loc_code ORDER BY days_of_supply ASC) AS rk\n      FROM srt_loc_sku WHERE days_of_supply IS NOT NULL)\nWHERE rk <= 2"
+   },
+   "inputs": [
+    "srt_loc_sku"
+   ]
+  },
+  {
+   "id": "unn_ranks",
+   "template": "combine",
+   "desc": "UNN_RANKS (Union)",
+   "inputs": [
+    "rnk_top_oos_streak",
+    "rnk_bottom_dos"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "tgt_store_sku_rank",
+   "template": "output",
+   "desc": "STORE_SKU_RANK",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_02",
+    "table_name": "store_sku_rank",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "unn_ranks"
+   ]
+  }
+ ]
+}

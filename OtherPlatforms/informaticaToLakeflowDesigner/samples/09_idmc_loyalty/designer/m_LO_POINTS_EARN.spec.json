@@ -1,0 +1,653 @@
+{
+ "name": "m_LO_POINTS_EARN",
+ "readme": "## m_LO_POINTS_EARN (fixed)\nIDMC mapping m_LO_POINTS_EARN. See LEARNINGS.md.",
+ "nodes": [
+  {
+   "id": "src_line",
+   "template": "source",
+   "desc": "lo_stg_txn_line",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_stg_txn_line"
+    }
+   }
+  },
+  {
+   "id": "line_p",
+   "template": "prepare",
+   "desc": "lines: txn_date for the campaign range",
+   "inputs": [
+    "src_line"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "line_p_0",
+      "enabled": true,
+      "target": "txn_date",
+      "expression": "CAST(txn_ts AS DATE)"
+     },
+     {
+      "type": "formula",
+      "id": "line_p_1",
+      "enabled": true,
+      "target": "ledger_ts",
+      "expression": "txn_ts"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_mem2",
+   "template": "source",
+   "desc": "lo_member_masked",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_member_masked"
+    }
+   }
+  },
+  {
+   "id": "mem_key2",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "src_mem2"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "mem_key2_0",
+      "enabled": true,
+      "target": "member_id",
+      "expression": "mem_member_id"
+     },
+     {
+      "type": "formula",
+      "id": "mem_key2_1",
+      "enabled": true,
+      "target": "tier_key",
+      "expression": "UPPER(TRIM(mem_tier_code))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "jnr_member",
+   "template": "join",
+   "desc": "JNR_MEMBER inner join (orphans dropped)",
+   "inputs": [
+    "line_p",
+    "mem_key2"
+   ],
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "member_id",
+        "right": "member_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_tier",
+   "template": "source",
+   "desc": "tier_rules",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.tier_rules"
+    }
+   }
+  },
+  {
+   "id": "lkp_tier",
+   "template": "join",
+   "desc": "LKP_TIER (equality lookup, join left)",
+   "inputs": [
+    "jnr_member",
+    "src_tier"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "tier_key",
+        "right": "tier_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "tier_ok",
+   "template": "prepare",
+   "desc": "default 1.00 when no tier row",
+   "inputs": [
+    "lkp_tier"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "tier_ok_0",
+      "enabled": true,
+      "target": "multiplier",
+      "expression": "COALESCE(multiplier, 1.00)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_camp",
+   "template": "source",
+   "desc": "campaigns",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.campaigns"
+    }
+   }
+  },
+  {
+   "id": "camp_norm",
+   "template": "prepare",
+   "desc": "lookup SQL override: TRIM/UPPER the lookup side",
+   "inputs": [
+    "src_camp"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "camp_norm_0",
+      "enabled": true,
+      "target": "category",
+      "expression": "UPPER(TRIM(category))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_camp",
+   "template": "join",
+   "desc": "LKP_CAMPAIGN range join",
+   "inputs": [
+    "tier_ok",
+    "camp_norm"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "category",
+        "right": "category"
+       }
+      ],
+      "join_conditions": "t1.start_date <= t0.txn_date AND (t1.end_date IS NULL OR t1.end_date >= t0.txn_date)"
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "lkp_camp_any",
+   "template": "unique",
+   "desc": "Return any value -> unique on the input row key (skill Step 2: Use First/Any)",
+   "inputs": [
+    "lkp_camp"
+   ],
+   "config": {
+    "unique_by_all_columns": false,
+    "columns": [
+     "txn_id",
+     "line_no"
+    ],
+    "sort_expressions": [
+     {
+      "columnExpr": {
+       "expr": "campaign_id",
+       "type": "expr"
+      },
+      "sortBy": "ASC"
+     }
+    ]
+   }
+  },
+  {
+   "id": "earn",
+   "template": "prepare",
+   "desc": "EXP_EARN",
+   "inputs": [
+    "lkp_camp_any"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "earn_0",
+      "enabled": true,
+      "target": "campaign_mult_f",
+      "expression": "COALESCE(campaign_mult, 1.00)"
+     },
+     {
+      "type": "formula",
+      "id": "earn_1",
+      "enabled": true,
+      "target": "earn_points",
+      "expression": "CASE WHEN category = 'GIFTCARD' THEN 0 ELSE ROUND(net_amount * multiplier * COALESCE(campaign_mult, 1.00), 0) END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "earn_rows",
+   "template": "filter",
+   "desc": "Router group EARN",
+   "inputs": [
+    "earn"
+   ],
+   "config": {
+    "condition": "is_refund = 'N'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "is_refund = 'N'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "rev_rows",
+   "template": "filter",
+   "desc": "Router group REVERSAL",
+   "inputs": [
+    "earn"
+   ],
+   "config": {
+    "condition": "is_refund = 'Y'",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "is_refund = 'Y'"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "earn_out",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "earn_rows"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "earn_out_0",
+      "enabled": true,
+      "target": "ledger_type",
+      "expression": "'EARN'"
+     },
+     {
+      "type": "formula",
+      "id": "earn_out_1",
+      "enabled": true,
+      "target": "points",
+      "expression": "earn_points"
+     },
+     {
+      "type": "formula",
+      "id": "earn_out_2",
+      "enabled": true,
+      "target": "redeem_id",
+      "expression": "CAST(NULL AS STRING)"
+     },
+     {
+      "type": "formula",
+      "id": "earn_out_3",
+      "enabled": true,
+      "target": "tier_mult",
+      "expression": "multiplier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rev_out",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "rev_rows"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "rev_out_0",
+      "enabled": true,
+      "target": "ledger_type",
+      "expression": "'REVERSAL'"
+     },
+     {
+      "type": "formula",
+      "id": "rev_out_1",
+      "enabled": true,
+      "target": "points",
+      "expression": "-earn_points"
+     },
+     {
+      "type": "formula",
+      "id": "rev_out_2",
+      "enabled": true,
+      "target": "redeem_id",
+      "expression": "CAST(NULL AS STRING)"
+     },
+     {
+      "type": "formula",
+      "id": "rev_out_3",
+      "enabled": true,
+      "target": "tier_mult",
+      "expression": "multiplier"
+     }
+    ]
+   }
+  },
+  {
+   "id": "earn_b",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "earn_out"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "ledger_type"
+     },
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "txn_id"
+     },
+     {
+      "column": "line_no"
+     },
+     {
+      "column": "points"
+     },
+     {
+      "column": "ledger_ts"
+     },
+     {
+      "column": "campaign_id"
+     },
+     {
+      "column": "tier_mult"
+     },
+     {
+      "column": "redeem_id"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rev_b",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "rev_out"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "ledger_type"
+     },
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "txn_id"
+     },
+     {
+      "column": "line_no"
+     },
+     {
+      "column": "points"
+     },
+     {
+      "column": "ledger_ts"
+     },
+     {
+      "column": "campaign_id"
+     },
+     {
+      "column": "tier_mult"
+     },
+     {
+      "column": "redeem_id"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_rd2",
+   "template": "source",
+   "desc": "lo_stg_redemption",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_stg_redemption"
+    }
+   }
+  },
+  {
+   "id": "redeem_out",
+   "template": "prepare",
+   "desc": "EXP_REDEEM",
+   "inputs": [
+    "src_rd2"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "redeem_out_0",
+      "enabled": true,
+      "target": "ledger_type",
+      "expression": "'REDEEM'"
+     },
+     {
+      "type": "formula",
+      "id": "redeem_out_1",
+      "enabled": true,
+      "target": "points",
+      "expression": "-points_used"
+     },
+     {
+      "type": "formula",
+      "id": "redeem_out_2",
+      "enabled": true,
+      "target": "line_no",
+      "expression": "CAST(NULL AS INT)"
+     },
+     {
+      "type": "formula",
+      "id": "redeem_out_3",
+      "enabled": true,
+      "target": "ledger_ts",
+      "expression": "redeem_ts"
+     },
+     {
+      "type": "formula",
+      "id": "redeem_out_4",
+      "enabled": true,
+      "target": "campaign_id",
+      "expression": "CAST(NULL AS STRING)"
+     },
+     {
+      "type": "formula",
+      "id": "redeem_out_5",
+      "enabled": true,
+      "target": "tier_mult",
+      "expression": "CAST(NULL AS DECIMAL(5,2))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "redeem_b",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "redeem_out"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "ledger_type"
+     },
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "txn_id"
+     },
+     {
+      "column": "line_no"
+     },
+     {
+      "column": "points"
+     },
+     {
+      "column": "ledger_ts"
+     },
+     {
+      "column": "campaign_id"
+     },
+     {
+      "column": "tier_mult"
+     },
+     {
+      "column": "redeem_id"
+     }
+    ]
+   }
+  },
+  {
+   "id": "uni_ledger",
+   "template": "combine",
+   "desc": "UNI_LEDGER: union by name",
+   "inputs": [
+    "earn_b",
+    "rev_b",
+    "redeem_b"
+   ],
+   "config": {
+    "operator": "UNION",
+    "quantifier": "ALL",
+    "union_by_name": true,
+    "allow_missing_columns": false
+   }
+  },
+  {
+   "id": "seq_ledger",
+   "template": "sql",
+   "desc": "SRT_LEDGER + SEQ_LEDGER: sequence via ROW_NUMBER over the sort keys (skill Step 2 headless fallback)",
+   "inputs": [
+    "uni_ledger"
+   ],
+   "config": {
+    "query": "SELECT ROW_NUMBER() OVER (ORDER BY ledger_ts, txn_id, COALESCE(line_no, 0), ledger_type, COALESCE(redeem_id, '')) AS ledger_id, member_id, txn_id, line_no, ledger_type, ledger_ts, CAST(ledger_ts AS DATE) AS earn_date, CAST(points AS INT) AS points, campaign_id, CAST(tier_mult AS DECIMAL(5,2)) AS tier_mult FROM uni_ledger"
+   }
+  },
+  {
+   "id": "out_ledger",
+   "template": "output",
+   "desc": "TGT_lo_points_ledger",
+   "inputs": [
+    "seq_ledger"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_points_ledger",
+    "write_mode": "overwrite"
+   }
+  }
+ ]
+}

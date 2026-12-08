@@ -1,0 +1,43 @@
+{
+  "type": "join",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "prep_geo_flags",
+          "deps": []
+        },
+        {
+          "ref": "reason_codes_dedup",
+          "deps": []
+        },
+        {
+          "ref": "customers_dedup",
+          "deps": []
+        },
+        {
+          "ref": "store_regions",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_enriched",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

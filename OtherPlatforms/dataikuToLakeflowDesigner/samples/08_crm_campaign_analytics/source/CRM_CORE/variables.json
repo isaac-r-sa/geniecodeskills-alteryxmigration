@@ -1,0 +1,10 @@
+{
+  "standard": {
+    "as_of_date": "2026-11-30",
+    "rfm_quintiles": 5,
+    "min_rows_customers": 500
+  },
+  "local": {
+    "env_tag": "dev"
+  }
+}

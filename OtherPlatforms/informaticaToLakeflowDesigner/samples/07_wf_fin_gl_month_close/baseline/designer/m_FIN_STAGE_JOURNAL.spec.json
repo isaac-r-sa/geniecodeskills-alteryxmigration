@@ -1,0 +1,799 @@
+{
+ "name": "m_FIN_STAGE_JOURNAL",
+ "readme": "## m_FIN_STAGE_JOURNAL (s_m_FIN_STAGE_JOURNAL, wklt_STAGE)\nFixed-width journal (3 daily files via indirect list), two FX lookups with prior-month fallback, router (POSTED / REVIEW overlapping, DEFAULT -> err), budget Normalizer, session SQL override on the budget source, $$LAST_EXTRACT_DATE watermark.",
+ "nodes": [
+  {
+   "id": "env_config",
+   "template": "python",
+   "desc": "Parameter file $$LAST_EXTRACT_DATE (s_m_FIN_STAGE_JOURNAL) as a 1-row frame",
+   "config": {
+    "code": "result = spark.createDataFrame([(\"2026-10-31\",)], \"last_extract_date string\").selectExpr(\"CAST(last_extract_date AS DATE) AS last_extract_date\")"
+   },
+   "inputs": []
+  },
+  {
+   "id": "src_journal",
+   "template": "source",
+   "desc": "SRC_GL_JOURNAL_FIXED (fixed width 98, indirect file list gl_journal_filelist.txt resolved to a glob)",
+   "config": {
+    "file_source": {
+     "path": "/Volumes/daphnedemos_catalog/mig_cx_infa_01/raw/src/gl_journal_2026120*.txt",
+     "format": "text"
+    }
+   }
+  },
+  {
+   "id": "exp_parse_journal",
+   "template": "prepare",
+   "desc": "EXP_PARSE_JOURNAL: fixed-width substrings, TRIM, LPAD account, UNASSIGNED cost centre, TO_DATE yyyymmdd",
+   "inputs": [
+    "src_journal"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_0",
+      "enabled": true,
+      "target": "company_code",
+      "expression": "UPPER(TRIM(SUBSTRING(value, 1, 4)))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_1",
+      "enabled": true,
+      "target": "account_code",
+      "expression": "LPAD(TRIM(SUBSTRING(value, 5, 8)), 8, '0')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_2",
+      "enabled": true,
+      "target": "cost_center",
+      "expression": "CASE WHEN TRIM(SUBSTRING(value, 13, 6)) = '' THEN 'UNASSIGNED' ELSE TRIM(SUBSTRING(value, 13, 6)) END"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_3",
+      "enabled": true,
+      "target": "post_date",
+      "expression": "TRY_TO_DATE(TRIM(SUBSTRING(value, 19, 8)), 'yyyyMMdd')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_4",
+      "enabled": true,
+      "target": "currency_code",
+      "expression": "UPPER(TRIM(SUBSTRING(value, 27, 3)))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_5",
+      "enabled": true,
+      "target": "amount_txn",
+      "expression": "TRY_CAST(TRIM(SUBSTRING(value, 30, 15)) AS DECIMAL(15,2))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_6",
+      "enabled": true,
+      "target": "doc_no",
+      "expression": "TRIM(SUBSTRING(value, 45, 10))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_7",
+      "enabled": true,
+      "target": "description_txt",
+      "expression": "TRIM(SUBSTRING(value, 55, 38))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_8",
+      "enabled": true,
+      "target": "ledger_code",
+      "expression": "TRIM(SUBSTRING(value, 93, 2))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_9",
+      "enabled": true,
+      "target": "counterparty_code",
+      "expression": "NULLIF(UPPER(TRIM(SUBSTRING(value, 95, 4))), '')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_parse_journal_10",
+      "enabled": true,
+      "target": "fiscal_period",
+      "expression": "DATE_FORMAT(TRY_TO_DATE(TRIM(SUBSTRING(value, 19, 8)), 'yyyyMMdd'), 'yyyyMM')"
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_ledger_nonzero",
+   "template": "filter",
+   "desc": "SQ filter LEDGER_CODE <> 'BU' AND AMOUNT_TXN <> 0",
+   "inputs": [
+    "exp_parse_journal"
+   ],
+   "config": {
+    "condition": "ledger_code <> 'BU' AND amount_txn <> 0",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "ledger_code <> 'BU' AND amount_txn <> 0"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "jn_env",
+   "template": "join",
+   "desc": "Cross join the parameter frame (watermark)",
+   "inputs": [
+    "flt_ledger_nonzero",
+    "env_config"
+   ],
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "multi_table": false,
+    "cross_join": true,
+    "conditions": [],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_fx_exact",
+   "template": "source",
+   "desc": "SRC_FX_RATES (lookup, exact date)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_fx_rates"
+    }
+   }
+  },
+  {
+   "id": "lkp_fx_exact",
+   "template": "join",
+   "desc": "LKP_FX_EXACT: rate on POST_DATE",
+   "inputs": [
+    "jn_env",
+    "src_fx_exact"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "post_date",
+        "right": "rate_date"
+       },
+       {
+        "left": "currency_code",
+        "right": "currency"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "prep_prior_month",
+   "template": "prepare",
+   "desc": "prior month end + exact rate",
+   "inputs": [
+    "lkp_fx_exact"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_prep_prior_month_0",
+      "enabled": true,
+      "target": "rate_exact",
+      "expression": "rate_to_eur"
+     },
+     {
+      "type": "formula",
+      "id": "a_prep_prior_month_1",
+      "enabled": true,
+      "target": "prior_month_end",
+      "expression": "LAST_DAY(ADD_MONTHS(post_date, -1))"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_fx_prior",
+   "template": "source",
+   "desc": "SRC_FX_RATES (lookup, prior month end)",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_fx_rates"
+    }
+   }
+  },
+  {
+   "id": "lkp_fx_prior",
+   "template": "join",
+   "desc": "LKP_FX_PRIOR_MONTH: rate on prior month end",
+   "inputs": [
+    "prep_prior_month",
+    "src_fx_prior"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "prior_month_end",
+        "right": "rate_date"
+       },
+       {
+        "left": "currency_code",
+        "right": "currency"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [
+       {
+        "column": "rate_to_eur",
+        "alias": "rate_prior"
+       },
+       {
+        "column": "rate_date",
+        "alias": "rate_date_p"
+       },
+       {
+        "column": "currency",
+        "alias": "currency_p"
+       }
+      ],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_eur",
+   "template": "prepare",
+   "desc": "EXP_EUR: IIF(ISNULL(exact), prior, exact) and ROUND(amount * rate, 2)",
+   "inputs": [
+    "lkp_fx_prior"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_eur_0",
+      "enabled": true,
+      "target": "fx_rate_eur",
+      "expression": "COALESCE(rate_exact, rate_prior)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_eur_1",
+      "enabled": true,
+      "target": "amount_eur",
+      "expression": "ROUND(amount_txn * COALESCE(rate_exact, rate_prior), 2)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "flt_posted",
+   "template": "filter",
+   "desc": "RTR_JOURNAL group POSTED",
+   "inputs": [
+    "exp_eur"
+   ],
+   "config": {
+    "condition": "post_date IS NOT NULL AND post_date > last_extract_date AND amount_eur IS NOT NULL",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "post_date IS NOT NULL AND post_date > last_extract_date AND amount_eur IS NOT NULL"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "flt_review",
+   "template": "filter",
+   "desc": "RTR_JOURNAL group REVIEW (overlapping)",
+   "inputs": [
+    "exp_eur"
+   ],
+   "config": {
+    "condition": "ABS(amount_txn) >= 250000",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "ABS(amount_txn) >= 250000"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "flt_default_gate",
+   "template": "filter",
+   "desc": "RTR_JOURNAL DEFAULT = no group matched",
+   "inputs": [
+    "exp_eur"
+   ],
+   "config": {
+    "condition": "(post_date IS NOT NULL AND post_date > last_extract_date AND amount_eur IS NOT NULL) OR ABS(amount_txn) >= 250000",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "(post_date IS NOT NULL AND post_date > last_extract_date AND amount_eur IS NOT NULL) OR ABS(amount_txn) >= 250000"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "exp_reject_reason",
+   "template": "prepare",
+   "desc": "EXP_REJECT_REASON",
+   "inputs": [
+    {
+     "node": "flt_default_gate",
+     "output_port": "excluded_data"
+    }
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_reject_reason_0",
+      "enabled": true,
+      "target": "reject_reason",
+      "expression": "CASE WHEN post_date IS NULL THEN 'BAD_DATE' WHEN post_date <= last_extract_date THEN 'BEFORE_WATERMARK' WHEN amount_eur IS NULL THEN 'NO_FX_RATE' ELSE 'UNROUTED' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_stg",
+   "template": "transform",
+   "desc": "stg columns",
+   "inputs": [
+    "flt_posted"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "cost_center"
+     },
+     {
+      "column": "post_date"
+     },
+     {
+      "column": "currency_code"
+     },
+     {
+      "column": "amount_txn"
+     },
+     {
+      "column": "fx_rate_eur",
+      "alias": "fx_rate_eur"
+     },
+     {
+      "column": "amount_eur"
+     },
+     {
+      "column": "doc_no"
+     },
+     {
+      "column": "description_txt"
+     },
+     {
+      "column": "ledger_code"
+     },
+     {
+      "column": "counterparty_code"
+     },
+     {
+      "column": "fiscal_period"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_stg",
+   "template": "output",
+   "desc": "STG_GL_JOURNAL_LINE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "stg_gl_journal_line",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_stg"
+   ]
+  },
+  {
+   "id": "sel_review",
+   "template": "transform",
+   "desc": "GL_JOURNAL_REVIEW columns",
+   "inputs": [
+    "flt_review"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "post_date"
+     },
+     {
+      "column": "doc_no"
+     },
+     {
+      "column": "currency_code"
+     },
+     {
+      "column": "amount_txn"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_review",
+   "template": "output",
+   "desc": "GL_JOURNAL_REVIEW",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "gl_journal_review",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_review"
+   ]
+  },
+  {
+   "id": "sel_err",
+   "template": "transform",
+   "desc": "ERR_GL_JOURNAL_LINE columns",
+   "inputs": [
+    "exp_reject_reason"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "cost_center"
+     },
+     {
+      "column": "post_date"
+     },
+     {
+      "column": "currency_code"
+     },
+     {
+      "column": "amount_txn"
+     },
+     {
+      "column": "fx_rate_eur"
+     },
+     {
+      "column": "amount_eur"
+     },
+     {
+      "column": "doc_no"
+     },
+     {
+      "column": "description_txt"
+     },
+     {
+      "column": "ledger_code"
+     },
+     {
+      "column": "counterparty_code"
+     },
+     {
+      "column": "fiscal_period"
+     },
+     {
+      "column": "reject_reason"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_err",
+   "template": "output",
+   "desc": "ERR_GL_JOURNAL_LINE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "err_gl_journal_line",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_err"
+   ]
+  },
+  {
+   "id": "src_budget",
+   "template": "source",
+   "desc": "SRC_BUDGET_WIDE (SQ: mapping override FISCAL_YEAR = 2026; session override BUDGET_VERSION = 'BUD2026_V1')",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_01.src_budget"
+    }
+   }
+  },
+  {
+   "id": "flt_budget_v1",
+   "template": "filter",
+   "desc": "Session SQL override: BUDGET_VERSION = 'BUD2026_V1' (wins over the mapping override)",
+   "inputs": [
+    "src_budget"
+   ],
+   "config": {
+    "condition": "budget_version = 'BUD2026_V1' AND fiscal_year = 2026",
+    "condition_model": {
+     "operator": "AND",
+     "groups": [
+      {
+       "operator": "OR",
+       "conditions": [
+        {
+         "type": "expression",
+         "expression": "budget_version = 'BUD2026_V1' AND fiscal_year = 2026"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "nrm_budget",
+   "template": "pivot",
+   "desc": "NRM_BUDGET_PERIODS: Normalizer OCCURS 12 (AMT_P01..AMT_P12)",
+   "inputs": [
+    "flt_budget_v1"
+   ],
+   "config": {
+    "mode": "unpivot",
+    "unpivot_columns": [
+     {
+      "expr": "amt_p01"
+     },
+     {
+      "expr": "amt_p02"
+     },
+     {
+      "expr": "amt_p03"
+     },
+     {
+      "expr": "amt_p04"
+     },
+     {
+      "expr": "amt_p05"
+     },
+     {
+      "expr": "amt_p06"
+     },
+     {
+      "expr": "amt_p07"
+     },
+     {
+      "expr": "amt_p08"
+     },
+     {
+      "expr": "amt_p09"
+     },
+     {
+      "expr": "amt_p10"
+     },
+     {
+      "expr": "amt_p11"
+     },
+     {
+      "expr": "amt_p12"
+     }
+    ],
+    "key_column_name": "period_col",
+    "value_column_name": "budget_amount"
+   }
+  },
+  {
+   "id": "exp_budget",
+   "template": "prepare",
+   "desc": "EXP_BUDGET_KEYS: period number, fiscal period, account key",
+   "inputs": [
+    "nrm_budget"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a_exp_budget_0",
+      "enabled": true,
+      "target": "period_no",
+      "expression": "CAST(SUBSTRING(period_col, 6, 2) AS INT)"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_budget_1",
+      "enabled": true,
+      "target": "fiscal_period",
+      "expression": "CONCAT(CAST(fiscal_year AS STRING), SUBSTRING(period_col, 6, 2))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_budget_2",
+      "enabled": true,
+      "target": "company_code",
+      "expression": "UPPER(TRIM(company_code))"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_budget_3",
+      "enabled": true,
+      "target": "account_code",
+      "expression": "LPAD(TRIM(account_code), 8, '0')"
+     },
+     {
+      "type": "formula",
+      "id": "a_exp_budget_4",
+      "enabled": true,
+      "target": "cost_center",
+      "expression": "TRIM(cost_center)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "sel_budget",
+   "template": "transform",
+   "desc": "STG_BUDGET_LINE columns",
+   "inputs": [
+    "exp_budget"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "budget_version"
+     },
+     {
+      "column": "fiscal_year"
+     },
+     {
+      "column": "company_code"
+     },
+     {
+      "column": "account_code"
+     },
+     {
+      "column": "cost_center"
+     },
+     {
+      "column": "period_no"
+     },
+     {
+      "column": "fiscal_period"
+     },
+     {
+      "column": "budget_amount"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_budget",
+   "template": "output",
+   "desc": "STG_BUDGET_LINE",
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_01",
+    "table_name": "stg_budget_line",
+    "write_mode": "overwrite"
+   },
+   "inputs": [
+    "sel_budget"
+   ]
+  }
+ ]
+}

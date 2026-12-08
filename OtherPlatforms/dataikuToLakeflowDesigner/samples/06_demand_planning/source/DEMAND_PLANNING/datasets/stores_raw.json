@@ -1,0 +1,52 @@
+{
+  "type": "Filesystem",
+  "managed": false,
+  "formatType": "csv",
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "parseHeaderRow": true,
+    "skipRowsBeforeHeader": 0,
+    "style": "excel",
+    "charset": "utf8"
+  },
+  "params": {
+    "connection": "fs_landing_demand",
+    "path": "/landing/demand/stores_raw/",
+    "pattern": "stores_raw.*\\.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "store_code",
+        "type": "string"
+      },
+      {
+        "name": "store_name",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      },
+      {
+        "name": "format",
+        "type": "string"
+      },
+      {
+        "name": "open_date",
+        "type": "string"
+      },
+      {
+        "name": "active_flag",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "description": ""
+}

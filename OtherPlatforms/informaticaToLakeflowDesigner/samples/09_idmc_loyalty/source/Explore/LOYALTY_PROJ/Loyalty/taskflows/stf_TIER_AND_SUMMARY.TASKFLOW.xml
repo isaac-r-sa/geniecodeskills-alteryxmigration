@@ -1,0 +1,13 @@
+<?xml version="1.0" ?>
+<taskflow xmlns="http://www.informatica.com/cloud/taskflow/v2" name="stf_TIER_AND_SUMMARY" projectPath="Explore/LOYALTY_PROJ/Loyalty">
+  <inputParameters>
+    <parameter name="p_as_of" defaultValue="2026-12-07" type="string"/>
+  </inputParameters>
+  <steps>
+    <start id="start"/>
+    <task id="mt_tier_requal" task="mt_tier_requal" onError="Stop" inputMap="p_as_of=$p_as_of"/>
+    <task id="mt_member_summary" task="mt_member_summary" onError="Stop"/>
+    <end id="end"/>
+  </steps>
+  <runtimeEnvironment>Serverless_Loyalty_Prod</runtimeEnvironment>
+</taskflow>

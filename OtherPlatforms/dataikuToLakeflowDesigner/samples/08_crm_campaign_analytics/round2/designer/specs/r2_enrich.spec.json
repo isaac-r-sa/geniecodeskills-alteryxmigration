@@ -1,0 +1,300 @@
+{
+ "name": "r2_enrich",
+ "readme": "# r2_enrich (fixed)",
+ "nodes": [
+  {
+   "id": "src_clean",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.r2_contacts_clean"
+    }
+   }
+  },
+  {
+   "id": "src_dedup",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_customers_dedup"
+    }
+   }
+  },
+  {
+   "id": "src_rfm",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_rfm"
+    }
+   }
+  },
+  {
+   "id": "src_cal",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.campaign_calendar"
+    }
+   }
+  },
+  {
+   "id": "src_treated",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.campaign_treated"
+    }
+   }
+  },
+  {
+   "id": "j1",
+   "template": "join",
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "src_clean",
+    "src_dedup"
+   ]
+  },
+  {
+   "id": "j2",
+   "template": "join",
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "j1",
+    "src_rfm"
+   ]
+  },
+  {
+   "id": "j3",
+   "template": "join",
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "campaign_id",
+        "right": "campaign_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "campaign_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "j2",
+    "src_cal"
+   ]
+  },
+  {
+   "id": "j4",
+   "template": "join",
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "campaign_id",
+        "right": "campaign_id"
+       },
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "campaign_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "j3",
+    "src_treated"
+   ]
+  },
+  {
+   "id": "enrich_calc",
+   "template": "prepare",
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a6",
+      "enabled": true,
+      "target": "days_since_start",
+      "expression": "DATEDIFF(CAST(contact_ts AS DATE), campaign_start)"
+     },
+     {
+      "type": "formula",
+      "id": "a7",
+      "enabled": true,
+      "target": "tenure_at_contact",
+      "expression": "DATEDIFF(CAST(contact_ts AS DATE), signup_date)"
+     },
+     {
+      "type": "formula",
+      "id": "a8",
+      "enabled": true,
+      "target": "seg_label",
+      "expression": "CONCAT_WS('-', CONCAT('M', m_score), CONCAT('R', r_score))"
+     },
+     {
+      "type": "formula",
+      "id": "a9",
+      "enabled": true,
+      "target": "in_treated",
+      "expression": "CASE WHEN right_customer_id IS NULL THEN 0 ELSE 1 END"
+     }
+    ]
+   },
+   "inputs": [
+    "j4"
+   ]
+  },
+  {
+   "id": "enrich_sel",
+   "template": "transform",
+   "config": {
+    "expressions": [
+     "contact_id",
+     "campaign_id",
+     "customer_id",
+     "country_iso",
+     "m_score",
+     "days_since_start",
+     "tenure_at_contact",
+     "seg_label",
+     "in_treated"
+    ]
+   },
+   "inputs": [
+    "enrich_calc"
+   ]
+  },
+  {
+   "id": "out_enriched",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_contact_enriched"
+   },
+   "inputs": [
+    "enrich_sel"
+   ]
+  },
+  {
+   "id": "pivot_dyn",
+   "template": "python",
+   "config": {
+    "code": "from pyspark.sql import functions as F\ndf = data[0]\ntop = [r.channel for r in df.groupBy('channel').count().orderBy(F.desc('count'), F.asc('channel')).limit(2).collect()]\ng = df.withColumn('grp', F.when(F.col('channel').isin(top), F.col('channel')).otherwise(F.lit('OTHER')))\npiv = g.groupBy('campaign_id').pivot('grp', top + ['OTHER']).agg(F.count('contact_id'))\nresult = piv.select('campaign_id', *[F.col(c).alias(c + '_cnt') for c in top], F.col('OTHER').alias('other_cnt'))\n"
+   },
+   "inputs": [
+    "src_clean"
+   ]
+  },
+  {
+   "id": "out_pivot",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_channel_pivot"
+   },
+   "inputs": [
+    "pivot_dyn"
+   ]
+  }
+ ]
+}

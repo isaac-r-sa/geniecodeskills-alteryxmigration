@@ -1,0 +1,5 @@
+{
+  "samplingMethod": "RANDOM_FIXED_RATIO",
+  "ratio": "${sample_fraction}",
+  "seed": "${rng_seed}"
+}

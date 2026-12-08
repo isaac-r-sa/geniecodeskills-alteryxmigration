@@ -1,0 +1,288 @@
+{
+  "@type": "mapping",
+  "@version": "3.0",
+  "name": "m_LO_MEMBER_SUMMARY",
+  "description": "One JSON summary per member (Hierarchy Builder): tier, points balance/expired, partner offers (Return all lookup), REST tier enrichment with mismatch flag.",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "createdBy": "daphne.koch",
+  "parameters": [],
+  "sources": [
+    {
+      "name": "src_lo_member_tier",
+      "connection": "UC_LOYALTY",
+      "table": "lo_member_tier"
+    },
+    {
+      "name": "src_lo_points_expiry",
+      "connection": "UC_LOYALTY",
+      "table": "lo_points_expiry"
+    },
+    {
+      "name": "src_partner_offers",
+      "connection": "UC_LOYALTY",
+      "table": "partner_offers"
+    }
+  ],
+  "mapplets": [],
+  "transformations": [
+    {
+      "name": "JNR_EXPIRY",
+      "type": "Joiner",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "points_balance",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "points_expired",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "joinType": "Detail Outer",
+        "masterSource": "src_lo_member_tier",
+        "joinCondition": "member_id = exp_member_id"
+      }
+    },
+    {
+      "name": "LKP_OFFERS",
+      "type": "Lookup",
+      "ports": [
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "offer_id",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "lookupTable": "partner_offers",
+        "lookupCondition": "tier_code = tier_code_o",
+        "multipleMatchPolicy": "Return all rows",
+        "returnPorts": [
+          "offer_id"
+        ]
+      }
+    },
+    {
+      "name": "AGG_OFFERS",
+      "type": "Aggregator",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "offer_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "offers_count",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": "COUNT(offer_id)"
+        },
+        {
+          "name": "offers_json_list",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "COLLECT_LIST_SORTED(offer_id)"
+        }
+      ],
+      "properties": {
+        "groupBy": [
+          "member_id"
+        ]
+      }
+    },
+    {
+      "name": "WS_TIER_API",
+      "type": "Web Services Consumer",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "api_tier_code",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "endpoint": "https://tier-api.internal.example/v1/members/{member_id}/tier",
+        "method": "GET",
+        "note": "REST enrichment: MANUAL in conversion, mock table tier_api_mock in test"
+      }
+    },
+    {
+      "name": "EXP_MISMATCH",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "api_tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_mismatch",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(NOT ISNULL(api_tier_code) AND api_tier_code != tier_code, 'Y', 'N')"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "HB_SUMMARY",
+      "type": "Hierarchy Builder",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "points_balance",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "points_expired",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "offers_json_list",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "outputFormat": "JSON",
+        "root": "member",
+        "children": [
+          {
+            "name": "points",
+            "fields": [
+              "points_balance",
+              "points_expired"
+            ]
+          },
+          {
+            "name": "offers",
+            "fields": [
+              "offers_json_list"
+            ]
+          }
+        ],
+        "outputField": "summary_json"
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "src_lo_member_tier",
+      "fromPort": "member_id",
+      "to": "JNR_EXPIRY",
+      "toPort": "member_id"
+    },
+    {
+      "from": "src_lo_points_expiry",
+      "fromPort": "member_id",
+      "to": "JNR_EXPIRY",
+      "toPort": "exp_member_id"
+    },
+    {
+      "from": "JNR_EXPIRY",
+      "fromPort": "tier_code",
+      "to": "LKP_OFFERS",
+      "toPort": "tier_code"
+    },
+    {
+      "from": "LKP_OFFERS",
+      "fromPort": "offer_id",
+      "to": "AGG_OFFERS",
+      "toPort": "offer_id"
+    },
+    {
+      "from": "AGG_OFFERS",
+      "fromPort": "member_id",
+      "to": "WS_TIER_API",
+      "toPort": "member_id"
+    },
+    {
+      "from": "WS_TIER_API",
+      "fromPort": "api_tier_code",
+      "to": "EXP_MISMATCH",
+      "toPort": "api_tier_code"
+    },
+    {
+      "from": "EXP_MISMATCH",
+      "fromPort": "tier_mismatch",
+      "to": "HB_SUMMARY",
+      "toPort": "member_id"
+    },
+    {
+      "from": "HB_SUMMARY",
+      "fromPort": "summary_json",
+      "to": "TGT_lo_member_summary",
+      "toPort": "summary_json"
+    }
+  ],
+  "targets": [
+    {
+      "name": "TGT_lo_member_summary",
+      "connection": "UC_LOYALTY",
+      "table": "lo_member_summary",
+      "operation": "Truncate and Insert"
+    }
+  ],
+  "dynamicFieldRules": []
+}

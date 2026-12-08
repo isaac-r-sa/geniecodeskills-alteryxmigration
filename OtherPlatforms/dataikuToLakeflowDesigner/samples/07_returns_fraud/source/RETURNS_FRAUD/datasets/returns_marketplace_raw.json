@@ -1,0 +1,54 @@
+{
+  "type": "UploadedFiles",
+  "managed": false,
+  "formatType": "csv",
+  "params": {
+    "connection": "upload",
+    "filesSelection": "returns_marketplace.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "return_id",
+        "type": "string"
+      },
+      {
+        "name": "purchase_id",
+        "type": "string"
+      },
+      {
+        "name": "buyer_name",
+        "type": "string"
+      },
+      {
+        "name": "buyer_address",
+        "type": "string"
+      },
+      {
+        "name": "return_date",
+        "type": "string"
+      },
+      {
+        "name": "refund_amount",
+        "type": "string"
+      },
+      {
+        "name": "reason_code",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "style": "excel",
+    "charset": "utf8",
+    "skipRowsBeforeHeader": 0,
+    "parseHeaderRow": true
+  }
+}

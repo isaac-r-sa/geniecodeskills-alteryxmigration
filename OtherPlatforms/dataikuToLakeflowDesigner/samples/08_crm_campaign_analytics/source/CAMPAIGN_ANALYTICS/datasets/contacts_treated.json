@@ -1,0 +1,41 @@
+{
+  "type": "Filesystem",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "managed_hdfs",
+    "path": "contacts_treated"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "contact_id",
+        "type": "string"
+      },
+      {
+        "name": "campaign_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "contact_ts",
+        "type": "timestamp"
+      },
+      {
+        "name": "channel",
+        "type": "string"
+      },
+      {
+        "name": "treatment_flag",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

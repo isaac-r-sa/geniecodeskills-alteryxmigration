@@ -1,0 +1,46 @@
+{
+  "name": "Weekly publish",
+  "type": "step_based",
+  "active": true,
+  "triggers": [
+    {
+      "type": "temporal",
+      "params": {
+        "frequency": "Weekly",
+        "weekdays": [
+          "MONDAY"
+        ],
+        "hour": 7,
+        "minute": 0,
+        "timezone": "Europe/Berlin"
+      }
+    }
+  ],
+  "params": {
+    "steps": [
+      {
+        "name": "publish_counts",
+        "type": "execute_sql",
+        "params": {
+          "connection": "fraud_pg",
+          "query": "INSERT INTO reporting.fraud_cases_published SELECT customer_id, fraud_score, risk_band, CURRENT_DATE FROM fraud.fraud_cases"
+        }
+      },
+      {
+        "name": "check_published",
+        "type": "check_dataset",
+        "params": {
+          "datasetName": "fraud_cases_published",
+          "checks": [
+            {
+              "type": "recordCount",
+              "minValue": 1,
+              "level": "ERROR"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "reporters": []
+}

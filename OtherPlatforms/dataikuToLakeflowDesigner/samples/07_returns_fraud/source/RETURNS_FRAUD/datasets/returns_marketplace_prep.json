@@ -1,0 +1,18 @@
+{
+  "type": "PostgreSQL",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "fraud_pg",
+    "mode": "table",
+    "schema": "fraud",
+    "table": "returns_marketplace_prep"
+  },
+  "schema": {
+    "columns": [],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

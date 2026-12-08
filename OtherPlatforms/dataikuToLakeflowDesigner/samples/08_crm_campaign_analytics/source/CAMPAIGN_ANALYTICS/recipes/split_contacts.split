@@ -1,0 +1,18 @@
+{
+  "mode": "FILTER",
+  "rules": [
+    {
+      "outputIndex": 0,
+      "name": "treated",
+      "condition": "treatment_flag == \"T\""
+    },
+    {
+      "outputIndex": 1,
+      "name": "holdout",
+      "condition": "treatment_flag == \"H\""
+    }
+  ],
+  "defaultOutputIndex": null,
+  "dropOutputIndex": 2,
+  "firstMatchOnly": true
+}

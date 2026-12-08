@@ -1,0 +1,20 @@
+{
+  "mode": "FILTER",
+  "rules": [
+    {
+      "expression": "channel == 'WEB'",
+      "outputIndex": 0
+    },
+    {
+      "expression": "channel == 'STORE' || channel == 'DRIVE'",
+      "outputIndex": 1
+    },
+    {
+      "expression": "net_amount >= 40",
+      "outputIndex": 2
+    }
+  ],
+  "defaultOutputIndex": 3,
+  "dropOutputIndex": -1,
+  "missingValueOutputIndex": 3
+}

@@ -1,0 +1,46 @@
+{
+  "columnsSelection": {
+    "mode": "ALL"
+  },
+  "explorationSampling": {
+    "selection": {
+      "maxRecords": 10000
+    }
+  },
+  "origin": "PREPARE_RECIPE",
+  "steps": [
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "FoldMultipleColumns",
+      "params": {
+        "columns": [
+          "tender_cash",
+          "tender_card"
+        ],
+        "keyColumnName": "tender_type",
+        "valueColumnName": "tender_amount"
+      },
+      "alwaysShowComment": false
+    },
+    {
+      "preview": false,
+      "metaType": "PROCESSOR",
+      "disabled": false,
+      "type": "ColumnsSelector",
+      "params": {
+        "mode": "KEEP",
+        "columns": [
+          "order_id",
+          "line_no",
+          "store_code",
+          "day",
+          "tender_type",
+          "tender_amount"
+        ]
+      },
+      "alwaysShowComment": false
+    }
+  ]
+}

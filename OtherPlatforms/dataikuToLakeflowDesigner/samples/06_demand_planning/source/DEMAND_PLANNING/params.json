@@ -1,0 +1,72 @@
+{
+  "projectKey": "DEMAND_PLANNING",
+  "name": "Demand Planning",
+  "shortDesc": "Weekly demand-forecast feature preparation (synthetic grocery retailer).",
+  "projectStatus": "Production",
+  "owner": "demand-planning",
+  "settings": {
+    "flowZones": [
+      {
+        "id": "ingest",
+        "name": "Ingest",
+        "items": [
+          "DS:sales_raw",
+          "DS:stores_raw",
+          "DS:promo_calendar",
+          "DS:MASTERDATA.products_curated",
+          "DS:closed_store_days"
+        ]
+      },
+      {
+        "id": "clean",
+        "name": "Clean",
+        "items": [
+          "DS:sales_clean",
+          "DS:tender_long",
+          "DS:tender_pivot",
+          "DS:stores_clean",
+          "DS:stores_dedup",
+          "DS:distinct_sku_channel"
+        ]
+      },
+      {
+        "id": "features",
+        "name": "Features",
+        "items": [
+          "DS:sales_enriched",
+          "DS:sales_open",
+          "DS:sort_open",
+          "DS:weekly_store_sku",
+          "DS:weekly_demand_features",
+          "DS:store_28d",
+          "DS:split_web",
+          "DS:split_store",
+          "DS:split_big",
+          "DS:split_other",
+          "DS:channel_stack",
+          "DS:train_sales",
+          "DS:holdout_sales",
+          "DS:top_skus_per_store",
+          "DS:sample_audit"
+        ]
+      },
+      {
+        "id": "publish",
+        "name": "Publish",
+        "items": [
+          "DS:baseline_forecast",
+          "DS:store_week_rollup",
+          "DS:promo_lift"
+        ]
+      }
+    ]
+  },
+  "importedProjects": [
+    {
+      "projectKey": "MASTERDATA",
+      "exposedObjects": [
+        "products_curated"
+      ]
+    }
+  ]
+}

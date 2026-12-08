@@ -1,0 +1,47 @@
+{
+ "name": "r2_fold",
+ "readme": "# r2_fold (fixed)",
+ "nodes": [
+  {
+   "id": "src_uplift",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.campaign_uplift"
+    }
+   }
+  },
+  {
+   "id": "f_seg0",
+   "template": "filter",
+   "config": {
+    "condition": "segment = 0"
+   },
+   "inputs": [
+    "src_uplift"
+   ]
+  },
+  {
+   "id": "fold",
+   "template": "sql",
+   "config": {
+    "query": "SELECT campaign_id, stack(3, 'treated_rate_pct', CAST(treated_rate_pct AS DOUBLE), 'control_rate_pct', CAST(control_rate_pct AS DOUBLE), 'uplift_pp', CAST(uplift_pp AS DOUBLE)) AS (metric_name, metric_value) FROM f_seg0"
+   },
+   "inputs": [
+    "f_seg0"
+   ]
+  },
+  {
+   "id": "out_fold",
+   "template": "output",
+   "config": {
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_dku_03",
+    "table_name": "r2_uplift_long"
+   },
+   "inputs": [
+    "fold"
+   ]
+  }
+ ]
+}

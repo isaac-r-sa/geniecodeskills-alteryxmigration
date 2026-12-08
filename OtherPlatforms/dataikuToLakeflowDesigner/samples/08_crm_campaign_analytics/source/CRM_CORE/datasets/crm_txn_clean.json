@@ -1,0 +1,47 @@
+{
+  "type": "Redshift",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "redshift_crm",
+    "mode": "table",
+    "schema": "crm_stage",
+    "table": "txn_clean"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "txn_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "txn_date",
+        "type": "date"
+      },
+      {
+        "name": "store_id",
+        "type": "string"
+      },
+      {
+        "name": "amount_eur",
+        "type": "double"
+      },
+      {
+        "name": "channel",
+        "type": "string"
+      },
+      {
+        "name": "is_refund",
+        "type": "int"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

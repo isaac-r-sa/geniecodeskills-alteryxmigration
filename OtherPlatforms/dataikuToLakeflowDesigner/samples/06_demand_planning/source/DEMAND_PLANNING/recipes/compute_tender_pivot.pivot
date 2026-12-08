@@ -1,0 +1,26 @@
+{
+  "explicitIdentifiers": [
+    "store_code",
+    "day"
+  ],
+  "keyColumns": [
+    "tender_type"
+  ],
+  "valueColumns": [
+    {
+      "column": "tender_amount",
+      "type": "double",
+      "sum": true,
+      "avg": false,
+      "min": false,
+      "max": false,
+      "count": false
+    }
+  ],
+  "computeCount": true,
+  "explicitValues": [
+    "tender_cash",
+    "tender_card"
+  ],
+  "otherColumnsAggregation": "NONE"
+}

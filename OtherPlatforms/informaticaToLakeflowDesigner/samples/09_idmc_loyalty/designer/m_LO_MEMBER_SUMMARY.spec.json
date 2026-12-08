@@ -1,0 +1,272 @@
+{
+ "name": "m_LO_MEMBER_SUMMARY",
+ "readme": "## m_LO_MEMBER_SUMMARY (fixed)\nIDMC mapping m_LO_MEMBER_SUMMARY. See LEARNINGS.md.",
+ "nodes": [
+  {
+   "id": "src_tier",
+   "template": "source",
+   "desc": "lo_member_tier",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_member_tier"
+    }
+   }
+  },
+  {
+   "id": "src_exp",
+   "template": "source",
+   "desc": "lo_points_expiry",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.lo_points_expiry"
+    }
+   }
+  },
+  {
+   "id": "jnr_expiry",
+   "template": "join",
+   "desc": "JNR_EXPIRY Detail Outer (master = tier)",
+   "inputs": [
+    "src_tier",
+    "src_exp"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "member_id",
+        "right": "member_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "exp_fill",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "jnr_expiry"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "exp_fill_0",
+      "enabled": true,
+      "target": "points_balance",
+      "expression": "COALESCE(points_balance, 0)"
+     },
+     {
+      "type": "formula",
+      "id": "exp_fill_1",
+      "enabled": true,
+      "target": "points_expired",
+      "expression": "COALESCE(points_expired, 0)"
+     }
+    ]
+   }
+  },
+  {
+   "id": "src_offers",
+   "template": "source",
+   "desc": "partner_offers",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.partner_offers"
+    }
+   }
+  },
+  {
+   "id": "lkp_offers",
+   "template": "join",
+   "desc": "LKP_OFFERS Return all (duplicates kept)",
+   "inputs": [
+    "exp_fill",
+    "src_offers"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "tier_code",
+        "right": "tier_code"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "summary_json",
+   "template": "sql",
+   "desc": "AGG_OFFERS + HB_SUMMARY (Hierarchy Builder: no skill entry -> sql)",
+   "inputs": [
+    "lkp_offers"
+   ],
+   "config": {
+    "query": "SELECT member_id, tier_code, points_balance, points_expired, CAST(COUNT(offer_id) AS INT) AS offers_count, to_json(named_struct('member_id', member_id, 'tier', tier_code, 'points', named_struct('balance', CAST(points_balance AS BIGINT), 'expired', CAST(points_expired AS BIGINT)), 'offers', array_sort(collect_list(offer_id)))) AS summary_json FROM lkp_offers GROUP BY member_id, tier_code, points_balance, points_expired"
+   }
+  },
+  {
+   "id": "src_api",
+   "template": "source",
+   "desc": "tier_api_mock",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_infa_03.tier_api_mock"
+    }
+   }
+  },
+  {
+   "id": "api_join",
+   "template": "join",
+   "desc": "WS_TIER_API: MANUAL in the skill; mock table used. REST call not converted",
+   "inputs": [
+    "summary_json",
+    "src_api"
+   ],
+   "config": {
+    "join_type": "left",
+    "match_case": true,
+    "multi_table": false,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "member_id",
+        "right": "member_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": [],
+      "ordered": []
+     },
+     {
+      "edits": [],
+      "ordered": []
+     }
+    ]
+   }
+  },
+  {
+   "id": "mismatch",
+   "template": "prepare",
+   "desc": "",
+   "inputs": [
+    "api_join"
+   ],
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "mismatch_0",
+      "enabled": true,
+      "target": "api_tier_code",
+      "expression": "api_tier_code"
+     },
+     {
+      "type": "formula",
+      "id": "mismatch_1",
+      "enabled": true,
+      "target": "tier_mismatch",
+      "expression": "CASE WHEN api_tier_code IS NOT NULL AND api_tier_code != tier_code THEN 'Y' ELSE 'N' END"
+     }
+    ]
+   }
+  },
+  {
+   "id": "tgt_summary",
+   "template": "transform",
+   "desc": "",
+   "inputs": [
+    "mismatch"
+   ],
+   "config": {
+    "mode": "select",
+    "edits": [
+     {
+      "column": "member_id"
+     },
+     {
+      "column": "tier_code"
+     },
+     {
+      "column": "points_balance"
+     },
+     {
+      "column": "points_expired"
+     },
+     {
+      "column": "offers_count"
+     },
+     {
+      "column": "api_tier_code"
+     },
+     {
+      "column": "tier_mismatch"
+     },
+     {
+      "column": "summary_json"
+     }
+    ]
+   }
+  },
+  {
+   "id": "out_summary",
+   "template": "output",
+   "desc": "TGT_lo_member_summary",
+   "inputs": [
+    "tgt_summary"
+   ],
+   "config": {
+    "output_type": "table",
+    "catalog": "daphnedemos_catalog",
+    "schema": "mig_cx_infa_03",
+    "table_name": "lo_member_summary",
+    "write_mode": "overwrite"
+   }
+  }
+ ]
+}

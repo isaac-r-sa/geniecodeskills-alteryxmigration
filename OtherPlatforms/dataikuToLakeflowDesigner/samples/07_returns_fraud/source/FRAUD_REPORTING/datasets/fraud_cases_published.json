@@ -1,0 +1,18 @@
+{
+  "type": "PostgreSQL",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "fraud_pg",
+    "mode": "table",
+    "schema": "reporting",
+    "table": "fraud_cases_published"
+  },
+  "schema": {
+    "columns": [],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

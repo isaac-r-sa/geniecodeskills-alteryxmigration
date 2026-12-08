@@ -1,0 +1,54 @@
+{
+  "type": "sync",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_stacked_raw",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "returns_stacked",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {
+    "casts": [
+      {
+        "column": "return_ts",
+        "type": "timestamp"
+      },
+      {
+        "column": "refund_amount",
+        "type": "decimal(12,2)"
+      },
+      {
+        "column": "reason_item",
+        "type": "int"
+      },
+      {
+        "column": "return_lat",
+        "type": "double"
+      },
+      {
+        "column": "return_lon",
+        "type": "double"
+      }
+    ]
+  },
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

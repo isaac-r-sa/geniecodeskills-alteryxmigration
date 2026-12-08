@@ -1,0 +1,13 @@
+run 449565207394781 SUCCESS 
+  wklt_DIMS__wklt_COA__s_m_FIN_DIM_ACCOUNT_SCD2 SUCCESS
+  dec_DQ_GATE                                   SUCCESS
+  wklt_FACTS__s_m_FIN_INTERCO_ELIM              EXCLUDED
+  cmd_HOLD_FLAG                                 SUCCESS
+  asg_SET_ERR_RATIO                             SUCCESS
+  s_m_FIN_STAGE_JOURNAL                         SUCCESS
+  wklt_FACTS__s_m_FIN_FACT_GL_BALANCE           EXCLUDED
+  cmd_TOUCH_CLOSE_DONE                          EXCLUDED
+  evt_WAIT_JOURNAL_READY                        SUCCESS
+  tmr_WAIT_CUTOFF                               SUCCESS
+  eml_DQ_FAILED                                 SUCCESS
+  s_m_FIN_TB_VARIANCE                           EXCLUDED

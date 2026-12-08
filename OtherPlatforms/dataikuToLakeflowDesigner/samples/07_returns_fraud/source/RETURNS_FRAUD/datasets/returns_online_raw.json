@@ -1,0 +1,67 @@
+{
+  "type": "S3",
+  "managed": false,
+  "formatType": "csv",
+  "params": {
+    "connection": "s3_retail",
+    "path": "/returns/online/",
+    "pattern": ".*\\.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "return_id",
+        "type": "string"
+      },
+      {
+        "name": "purchase_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_name",
+        "type": "string"
+      },
+      {
+        "name": "ship_address",
+        "type": "string"
+      },
+      {
+        "name": "return_ts",
+        "type": "string"
+      },
+      {
+        "name": "client_ip",
+        "type": "string"
+      },
+      {
+        "name": "user_agent",
+        "type": "string"
+      },
+      {
+        "name": "return_lat",
+        "type": "string"
+      },
+      {
+        "name": "return_lon",
+        "type": "string"
+      },
+      {
+        "name": "return_payload",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "style": "excel",
+    "charset": "utf8",
+    "skipRowsBeforeHeader": 0,
+    "parseHeaderRow": true
+  }
+}

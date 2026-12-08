@@ -1,0 +1,8 @@
+{
+  "mode": "CENTILE",
+  "column": "fraud_score",
+  "centileValue": 90,
+  "aboveOutputIndex": 0,
+  "belowOutputIndex": 1,
+  "dropOutputIndex": -1
+}

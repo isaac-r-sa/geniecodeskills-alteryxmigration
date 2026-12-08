@@ -1,0 +1,13 @@
+
+PASS  crm_customers_dedup          actual 900 rows | expected 900 rows | only-in-actual 0 | only-in-expected 0
+PASS  crm_rfm                      actual 1000 rows | expected 1000 rows | only-in-actual 0 | only-in-expected 0
+PASS  campaign_treated             actual 1850 rows | expected 1850 rows | only-in-actual 0 | only-in-expected 0
+PASS  campaign_control             actual 921 rows | expected 921 rows | only-in-actual 0 | only-in-expected 0
+PASS  conversions_clean            actual 2500 rows | expected 2500 rows | only-in-actual 0 | only-in-expected 0
+PASS  attribution_touch_de         actual 204 rows | expected 204 rows | only-in-actual 0 | only-in-expected 0
+PASS  attribution_touch_at         actual 134 rows | expected 134 rows | only-in-actual 0 | only-in-expected 0
+PASS  asof_last_touch_de           actual 188 rows | expected 188 rows | only-in-actual 0 | only-in-expected 0
+PASS  asof_last_touch_at           actual 128 rows | expected 128 rows | only-in-actual 0 | only-in-expected 0
+PASS  campaign_uplift              actual 18 rows | expected 18 rows | only-in-actual 0 | only-in-expected 0
+
+10/10 outputs match

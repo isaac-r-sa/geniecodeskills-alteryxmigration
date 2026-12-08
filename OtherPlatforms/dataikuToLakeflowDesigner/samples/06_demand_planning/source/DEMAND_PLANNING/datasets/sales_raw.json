@@ -1,0 +1,94 @@
+{
+  "type": "Filesystem",
+  "managed": false,
+  "formatType": "csv",
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "parseHeaderRow": true,
+    "skipRowsBeforeHeader": 0,
+    "style": "excel",
+    "charset": "utf8"
+  },
+  "params": {
+    "connection": "fs_landing_demand",
+    "path": "/landing/demand/sales_raw/",
+    "pattern": "sales_raw.*\\.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "order_id",
+        "type": "string"
+      },
+      {
+        "name": "line_no",
+        "type": "int"
+      },
+      {
+        "name": "store_code",
+        "type": "string"
+      },
+      {
+        "name": "sku_raw",
+        "type": "string"
+      },
+      {
+        "name": "channel",
+        "type": "string"
+      },
+      {
+        "name": "status",
+        "type": "string"
+      },
+      {
+        "name": "sale_ts",
+        "type": "string"
+      },
+      {
+        "name": "receipt_ts",
+        "type": "string"
+      },
+      {
+        "name": "qty",
+        "type": "int"
+      },
+      {
+        "name": "unit_price",
+        "type": "string"
+      },
+      {
+        "name": "discount_amt",
+        "type": "string"
+      },
+      {
+        "name": "promo_code",
+        "type": "string"
+      },
+      {
+        "name": "tender_cash",
+        "type": "string"
+      },
+      {
+        "name": "tender_card",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "description": "POS line export, one folder per day.",
+  "partitioning": {
+    "dimensions": [
+      {
+        "name": "day",
+        "type": "time",
+        "timeUnit": "DAY"
+      }
+    ],
+    "files": []
+  }
+}

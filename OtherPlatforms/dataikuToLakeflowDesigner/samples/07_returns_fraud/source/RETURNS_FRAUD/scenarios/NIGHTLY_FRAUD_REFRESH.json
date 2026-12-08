@@ -1,0 +1,124 @@
+{
+  "name": "Nightly fraud refresh",
+  "type": "step_based",
+  "active": true,
+  "triggers": [
+    {
+      "type": "temporal",
+      "params": {
+        "frequency": "Daily",
+        "hour": 2,
+        "minute": 15,
+        "timezone": "Europe/Berlin"
+      }
+    }
+  ],
+  "params": {
+    "steps": [
+      {
+        "name": "build_outputs",
+        "type": "build_flowitem",
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "fraud_cases"
+            },
+            {
+              "type": "DATASET",
+              "itemId": "fraud_alerts"
+            },
+            {
+              "type": "DATASET",
+              "itemId": "store_return_kpis"
+            },
+            {
+              "type": "DATASET",
+              "itemId": "weekly_return_rate"
+            },
+            {
+              "type": "DATASET",
+              "itemId": "fraud_daily_panel"
+            }
+          ],
+          "jobType": "RECURSIVE_FORCED_BUILD"
+        }
+      },
+      {
+        "name": "check_fraud_cases",
+        "type": "check_dataset",
+        "params": {
+          "datasetName": "fraud_cases",
+          "checks": [
+            {
+              "type": "recordCount",
+              "minValue": 50,
+              "level": "WARNING"
+            },
+            {
+              "type": "valueRange",
+              "column": "fraud_score",
+              "maxValue": 10,
+              "level": "ERROR"
+            }
+          ]
+        }
+      },
+      {
+        "name": "compute_alert_threshold",
+        "type": "python",
+        "params": {
+          "code": "import dataiku\nfrom dataiku.scenario import Scenario\nfrom dataiku import pandasutils as pdu\ndf = dataiku.Dataset('fraud_cases').get_dataframe()\nthr = float(df['fraud_score'].quantile(0.9, interpolation='higher')) if len(df) else 0.0\nScenario().set_scenario_variables(alert_threshold=thr)\nprint('alert_threshold', thr)\n"
+        }
+      },
+      {
+        "name": "rebuild_alerts_after_warning",
+        "type": "build_flowitem",
+        "runCondition": {
+          "type": "PREVIOUS_STEP_OUTCOME",
+          "outcomes": [
+            "WARNING"
+          ]
+        },
+        "params": {
+          "builds": [
+            {
+              "type": "DATASET",
+              "itemId": "fraud_alerts"
+            }
+          ],
+          "jobType": "NON_RECURSIVE_FORCED_BUILD"
+        }
+      },
+      {
+        "name": "weekly_publish_in_reporting",
+        "type": "run_scenario",
+        "runCondition": {
+          "type": "PREVIOUS_STEPS_SUCCESS"
+        },
+        "params": {
+          "projectKey": "FRAUD_REPORTING",
+          "scenarioId": "WEEKLY_PUBLISH",
+          "waitForCompletion": true
+        }
+      }
+    ]
+  },
+  "reporters": [
+    {
+      "messaging": {
+        "type": "mail-scenario",
+        "configuration": {
+          "recipients": "fraud-ops@retail.example",
+          "subject": "Nightly fraud refresh: ${outcome}"
+        }
+      },
+      "phase": "END",
+      "runConditionEnabled": true,
+      "runCondition": "outcome != 'SUCCESS'"
+    }
+  ],
+  "scenarioVariables": {
+    "alert_threshold": null
+  }
+}

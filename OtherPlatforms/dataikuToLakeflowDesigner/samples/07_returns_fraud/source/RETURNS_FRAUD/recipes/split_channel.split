@@ -1,0 +1,21 @@
+{
+  "mode": "VALUES",
+  "column": "return_source",
+  "values": [
+    {
+      "value": "online",
+      "outputIndex": 0
+    },
+    {
+      "value": "marketplace",
+      "outputIndex": 0
+    },
+    {
+      "value": "instore",
+      "outputIndex": 1
+    }
+  ],
+  "defaultOutputIndex": 2,
+  "dropOutputIndex": -1,
+  "missingValueOutputIndex": 2
+}

@@ -1,0 +1,45 @@
+{
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "INNER",
+      "on": [
+        {
+          "column1": {
+            "name": "customer_id",
+            "table": 0
+          },
+          "column2": {
+            "name": "customer_id",
+            "table": 1
+          },
+          "type": "EQ"
+        },
+        {
+          "column1": {
+            "name": "order_ts",
+            "table": 0
+          },
+          "column2": {
+            "name": "contact_ts",
+            "table": 1
+          },
+          "type": "GTE"
+        },
+        {
+          "column1": {
+            "name": "order_ts",
+            "table": 0
+          },
+          "column2": {
+            "name": "contact_ts",
+            "table": 1
+          },
+          "type": "WITHIN_RANGE_DAYS",
+          "days": "${attribution_window_days}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,455 @@
+{
+  "@type": "mapping",
+  "@version": "3.0",
+  "name": "m_LO_EVENTS_FLATTEN",
+  "description": "Incremental flatten of nested loyalty JSON (member -> transactions -> line items / redeemed rewards / coupons). Appends to staging. Watermark = $$LastRunTime (in-out, SETMAXVARIABLE).",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "createdBy": "daphne.koch",
+  "parameters": [
+    {
+      "name": "$$LastRunTime",
+      "type": "IN_OUT",
+      "datatype": "date/time",
+      "defaultValue": "2026-10-31 00:00:00",
+      "persistent": true
+    }
+  ],
+  "sources": [
+    {
+      "name": "SRC_loyalty_events",
+      "connection": "ADLS_RAW",
+      "file": "loyalty_events.json",
+      "format": "JSON hierarchical",
+      "hierarchyRoot": "member"
+    }
+  ],
+  "mapplets": [],
+  "transformations": [
+    {
+      "name": "HP_EVENTS",
+      "type": "Hierarchy Parser",
+      "ports": [
+        {
+          "name": "member_json",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_id",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "inputHierarchy": "member_json",
+        "outputGroups": [
+          "transactions",
+          "line_items",
+          "redemptions"
+        ],
+        "hierarchy": {
+          "root": "member",
+          "children": [
+            {
+              "name": "transactions",
+              "children": [
+                {
+                  "name": "line_items"
+                },
+                {
+                  "name": "redemptions"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "SP_DEVICE",
+      "type": "Structure Parser",
+      "ports": [
+        {
+          "name": "device_json",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "device_os",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "XX"
+        },
+        {
+          "name": "device_app_ver",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "XX"
+        }
+      ],
+      "properties": {
+        "inputFormat": "JSON",
+        "fieldsFrom": {
+          "os": "device_os",
+          "app_ver": "device_app_ver"
+        }
+      }
+    },
+    {
+      "name": "EXP_TXN",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "txn_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_ts_txt",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "status",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "store_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_status",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "UPPER(LTRIM(RTRIM(status)))"
+        },
+        {
+          "name": "store_id",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "UPPER(LTRIM(RTRIM(store_id)))"
+        },
+        {
+          "name": "txn_ts",
+          "datatype": "date/time",
+          "portType": "OUTPUT",
+          "expression": "IIF(IS_DATE(txn_ts_txt, 'YYYY-MM-DD HH24:MI:SS'), TO_DATE(txn_ts_txt, 'YYYY-MM-DD HH24:MI:SS'), NULL)"
+        },
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "UPPER(LTRIM(RTRIM(member_id)))"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "FIL_TXN_INCR",
+      "type": "Filter",
+      "ports": [
+        {
+          "name": "txn_status",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "filterCondition": "txn_ts IS NOT NULL AND txn_ts > $$LastRunTime AND (txn_status = 'POSTED' OR txn_status = 'REVERSED')"
+      }
+    },
+    {
+      "name": "JNR_LINE_TXN",
+      "type": "Joiner",
+      "ports": [
+        {
+          "name": "txn_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "line_txn_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "txn_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "joinType": "Normal",
+        "masterSource": "HP_EVENTS.transactions",
+        "joinCondition": "txn_id = line_txn_id"
+      }
+    },
+    {
+      "name": "FIL_LINE_VALID",
+      "type": "Filter",
+      "ports": [
+        {
+          "name": "qty",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "filterCondition": "qty > 0 AND NOT ISNULL(qty) AND NOT ISNULL(unit_price)"
+      }
+    },
+    {
+      "name": "EXP_LINE",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "qty",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "unit_price",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "discount_amt",
+          "datatype": "decimal",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "category",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "net_amount",
+          "datatype": "decimal",
+          "portType": "OUTPUT",
+          "expression": "ROUND(qty * unit_price - NVL(discount_amt, 0), 2)"
+        },
+        {
+          "name": "category_clean",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": "IIF(LENGTH(LTRIM(RTRIM(category))) = 0 OR ISNULL(category), 'UNKNOWN', UPPER(LTRIM(RTRIM(category))))"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "NRM_COUPON",
+      "type": "Normalizer",
+      "ports": [
+        {
+          "name": "coupon_1",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "coupon_2",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "coupon_3",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "coupon_code",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        },
+        {
+          "name": "occurrence_no",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "occurs": 3,
+        "generatedKey": "occurrence_no"
+      }
+    },
+    {
+      "name": "FIL_COUPON",
+      "type": "Filter",
+      "ports": [
+        {
+          "name": "coupon_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "filterCondition": "LENGTH(LTRIM(RTRIM(coupon_code))) > 0"
+      }
+    },
+    {
+      "name": "FIL_RD",
+      "type": "Filter",
+      "ports": [
+        {
+          "name": "points_used",
+          "datatype": "integer",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "filterCondition": "points_used > 0"
+      }
+    },
+    {
+      "name": "EXP_WATERMARK",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "txn_ts",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "wm_out",
+          "datatype": "date/time",
+          "portType": "OUTPUT",
+          "expression": "SETMAXVARIABLE($$LastRunTime, txn_ts)"
+        }
+      ],
+      "properties": {}
+    }
+  ],
+  "links": [
+    {
+      "from": "HP_EVENTS",
+      "fromPort": "transactions",
+      "to": "EXP_TXN",
+      "toPort": "txn_id"
+    },
+    {
+      "from": "EXP_TXN",
+      "fromPort": "txn_status",
+      "to": "FIL_TXN_INCR",
+      "toPort": "txn_status"
+    },
+    {
+      "from": "FIL_TXN_INCR",
+      "fromPort": "txn_ts",
+      "to": "JNR_LINE_TXN",
+      "toPort": "txn_ts"
+    },
+    {
+      "from": "HP_EVENTS",
+      "fromPort": "line_items",
+      "to": "JNR_LINE_TXN",
+      "toPort": "line_txn_id"
+    },
+    {
+      "from": "JNR_LINE_TXN",
+      "fromPort": "joined",
+      "to": "FIL_LINE_VALID",
+      "toPort": "qty"
+    },
+    {
+      "from": "FIL_LINE_VALID",
+      "fromPort": "qty",
+      "to": "EXP_LINE",
+      "toPort": "qty"
+    },
+    {
+      "from": "EXP_LINE",
+      "fromPort": "net_amount",
+      "to": "TGT_lo_stg_txn_line",
+      "toPort": "net_amount"
+    },
+    {
+      "from": "FIL_TXN_INCR",
+      "fromPort": "txn_ts",
+      "to": "EXP_WATERMARK",
+      "toPort": "txn_ts"
+    },
+    {
+      "from": "HP_EVENTS",
+      "fromPort": "coupons",
+      "to": "NRM_COUPON",
+      "toPort": "coupon_1"
+    },
+    {
+      "from": "NRM_COUPON",
+      "fromPort": "coupon_code",
+      "to": "FIL_COUPON",
+      "toPort": "coupon_code"
+    },
+    {
+      "from": "HP_EVENTS",
+      "fromPort": "redemptions",
+      "to": "FIL_RD",
+      "toPort": "points_used"
+    }
+  ],
+  "targets": [
+    {
+      "name": "TGT_lo_stg_txn_line",
+      "connection": "UC_LOYALTY",
+      "table": "lo_stg_txn_line",
+      "operation": "Insert"
+    },
+    {
+      "name": "TGT_lo_stg_redemption",
+      "connection": "UC_LOYALTY",
+      "table": "lo_stg_redemption",
+      "operation": "Insert"
+    },
+    {
+      "name": "TGT_lo_stg_coupon",
+      "connection": "UC_LOYALTY",
+      "table": "lo_stg_coupon",
+      "operation": "Insert"
+    }
+  ],
+  "dynamicFieldRules": []
+}

@@ -1,0 +1,355 @@
+{
+  "@type": "mapping",
+  "@version": "3.0",
+  "name": "m_LO_MEMBER_MASKED",
+  "description": "Member master for analytics: standardize (mapplet), keep latest row per member, mask email/phone/card, dynamic rename of all strings to mem_*.",
+  "projectPath": "Explore/LOYALTY_PROJ/Loyalty",
+  "createdBy": "daphne.koch",
+  "parameters": [
+    {
+      "name": "$$AS_OF",
+      "type": "IN",
+      "datatype": "string",
+      "defaultValue": "2026-12-07"
+    }
+  ],
+  "sources": [
+    {
+      "name": "src_MEMBERS",
+      "connection": "ADLS_RAW",
+      "file": "members.csv",
+      "format": "delimited",
+      "delimiter": ",",
+      "header": true
+    }
+  ],
+  "mapplets": [
+    "mplt_STD_MEMBER"
+  ],
+  "transformations": [
+    {
+      "name": "mplt_STD_MEMBER_INST",
+      "type": "Mapplet",
+      "ports": [],
+      "properties": {
+        "mapplet": "mplt_STD_MEMBER"
+      }
+    },
+    {
+      "name": "SRT_MEMBER",
+      "type": "Sorter",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "updated_at",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "sortKeys": [
+          {
+            "field": "member_id",
+            "direction": "ASC"
+          },
+          {
+            "field": "updated_at",
+            "direction": "DESC"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EXP_FIRST_ROW",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "first_name",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "last_name",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "email",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "phone",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "card_pan",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "postal_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "country_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "status",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "enrolled_date",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "v_prev_member",
+          "datatype": "string",
+          "portType": "VARIABLE",
+          "expression": "member_id"
+        },
+        {
+          "name": "v_is_dup",
+          "datatype": "integer",
+          "portType": "VARIABLE",
+          "expression": "IIF(member_id = v_prev_member, 1, 0)"
+        },
+        {
+          "name": "keep_row",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": "IIF(v_is_dup = 0, 1, 0)"
+        }
+      ],
+      "properties": {}
+    },
+    {
+      "name": "FIL_FIRST_ROW",
+      "type": "Filter",
+      "ports": [
+        {
+          "name": "keep_row",
+          "datatype": "integer",
+          "portType": "INPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "filterCondition": "keep_row = 1"
+      }
+    },
+    {
+      "name": "DDP_MASK",
+      "type": "Data Masking",
+      "ports": [
+        {
+          "name": "email",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "phone",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "card_pan",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "email_m",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        },
+        {
+          "name": "phone_m",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        },
+        {
+          "name": "card_m",
+          "datatype": "string",
+          "portType": "OUTPUT",
+          "expression": null
+        }
+      ],
+      "properties": {
+        "maskingRules": [
+          {
+            "field": "email",
+            "rule": "EMAIL_MASK",
+            "keepFirstChars": 1,
+            "keepDomain": true,
+            "mask": "***"
+          },
+          {
+            "field": "phone",
+            "rule": "PHONE_MASK",
+            "keepLastDigits": 4,
+            "format": "***-***-{last4}"
+          },
+          {
+            "field": "card_pan",
+            "rule": "CREDIT_CARD_MASK",
+            "keepLastDigits": 4,
+            "format": "**** **** **** {last4}",
+            "stripSpaces": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "EXP_MEMBER_OUT",
+      "type": "Expression",
+      "ports": [
+        {
+          "name": "member_id",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "enrolled_date",
+          "datatype": "date/time",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "postal_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "country_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "status",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "tier_code",
+          "datatype": "string",
+          "portType": "INPUT",
+          "expression": null
+        },
+        {
+          "name": "loyalty_years",
+          "datatype": "integer",
+          "portType": "OUTPUT",
+          "expression": "FLOOR(MONTHS_BETWEEN(TO_DATE('2026-12-07'), enrolled_date) / 12)"
+        }
+      ],
+      "properties": {}
+    }
+  ],
+  "links": [
+    {
+      "from": "src_MEMBERS",
+      "fromPort": "member_id",
+      "to": "mplt_STD_MEMBER_INST",
+      "toPort": "in_member"
+    },
+    {
+      "from": "mplt_STD_MEMBER_INST",
+      "fromPort": "out_member",
+      "to": "SRT_MEMBER",
+      "toPort": "member_id"
+    },
+    {
+      "from": "SRT_MEMBER",
+      "fromPort": "member_id",
+      "to": "EXP_FIRST_ROW",
+      "toPort": "member_id"
+    },
+    {
+      "from": "EXP_FIRST_ROW",
+      "fromPort": "keep_row",
+      "to": "FIL_FIRST_ROW",
+      "toPort": "keep_row"
+    },
+    {
+      "from": "FIL_FIRST_ROW",
+      "fromPort": "member_id",
+      "to": "DDP_MASK",
+      "toPort": "email"
+    },
+    {
+      "from": "DDP_MASK",
+      "fromPort": "email_m",
+      "to": "EXP_MEMBER_OUT",
+      "toPort": "member_id"
+    },
+    {
+      "from": "EXP_MEMBER_OUT",
+      "fromPort": "loyalty_years",
+      "to": "TGT_lo_member_masked",
+      "toPort": "loyalty_years"
+    }
+  ],
+  "targets": [
+    {
+      "name": "TGT_lo_member_masked",
+      "connection": "UC_LOYALTY",
+      "table": "lo_member_masked",
+      "operation": "Truncate and Insert"
+    }
+  ],
+  "dynamicFieldRules": [
+    {
+      "name": "prefix_strings",
+      "include": {
+        "dataTypes": [
+          "string"
+        ]
+      },
+      "action": "rename",
+      "pattern": "mem_{name}",
+      "appliesTo": "TGT_lo_member_masked"
+    }
+  ]
+}

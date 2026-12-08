@@ -1,0 +1,43 @@
+{
+  "type": "join",
+  "neverRecomputeExistingPartitions": false,
+  "inputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sales_clean",
+          "deps": []
+        },
+        {
+          "ref": "stores_dedup",
+          "deps": []
+        },
+        {
+          "ref": "MASTERDATA.products_curated",
+          "deps": []
+        },
+        {
+          "ref": "promo_calendar",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "outputs": {
+    "main": {
+      "items": [
+        {
+          "ref": "sales_enriched",
+          "deps": []
+        }
+      ]
+    }
+  },
+  "params": {},
+  "customMeta": {
+    "kv": {}
+  },
+  "versionTag": {
+    "versionNumber": 1
+  }
+}

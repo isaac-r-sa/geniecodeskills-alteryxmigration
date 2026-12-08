@@ -1,0 +1,69 @@
+{
+  "projectKey": "RETURNS_FRAUD",
+  "name": "Returns and refund-fraud detection",
+  "shortDesc": "Synthetic retailer: returns from web, store, marketplace and legacy feeds; fuzzy watchlist, geo radius, scoring.",
+  "projectStatus": "Production",
+  "settings": {
+    "flowZones": [
+      {
+        "id": "ingest",
+        "name": "Ingest",
+        "items": [
+          "prep_stores",
+          "prep_customers",
+          "dedupe_customers",
+          "sync_purchases",
+          "join_purchase_store",
+          "prep_returns_online",
+          "fold_reasons",
+          "sync_instore",
+          "prep_returns_marketplace",
+          "prep_returns_legacy",
+          "prep_geo_flags",
+          "prep_scored"
+        ]
+      },
+      {
+        "id": "core",
+        "name": "Returns core",
+        "items": [
+          "stack_returns",
+          "sync_stacked",
+          "fuzzy_watchlist",
+          "geo_join_store",
+          "dedupe_reason_codes",
+          "join_enrich",
+          "join_policy",
+          "window_velocity",
+          "window_sequence",
+          "split_channel"
+        ]
+      },
+      {
+        "id": "scoring",
+        "name": "Customer scoring",
+        "items": [
+          "stack_channels",
+          "customer_profile",
+          "plugin_fraud_score",
+          "split_centile",
+          "topn_top_fraud",
+          "topn_low_risk",
+          "distinct_cases",
+          "sort_cases",
+          "sync_fraud_cases"
+        ]
+      },
+      {
+        "id": "reporting",
+        "name": "Reporting",
+        "items": [
+          "python_alerts_summary",
+          "pyspark_store_kpis",
+          "r_weekly_rate",
+          "sql_panel"
+        ]
+      }
+    ]
+  }
+}

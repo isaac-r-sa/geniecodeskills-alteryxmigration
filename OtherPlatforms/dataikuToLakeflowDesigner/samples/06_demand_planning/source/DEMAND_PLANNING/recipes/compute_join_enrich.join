@@ -1,0 +1,282 @@
+{
+  "virtualInputs": [
+    {
+      "index": 0,
+      "preFilter": {
+        "enabled": true,
+        "expression": "qty != 0"
+      }
+    },
+    {
+      "index": 1,
+      "preFilter": {
+        "enabled": true,
+        "expression": "active_flag == 'Y'"
+      }
+    },
+    {
+      "index": 2
+    },
+    {
+      "index": 3
+    }
+  ],
+  "joins": [
+    {
+      "table1": 0,
+      "table2": 1,
+      "type": "LEFT",
+      "maxMatches": 1,
+      "on": [
+        {
+          "column1": {
+            "name": "store_code",
+            "table": 0
+          },
+          "column2": {
+            "name": "store_code",
+            "table": 1
+          },
+          "type": "EQ"
+        }
+      ]
+    },
+    {
+      "table1": 0,
+      "table2": 2,
+      "type": "LEFT",
+      "maxMatches": 1,
+      "on": [
+        {
+          "column1": {
+            "name": "sku_num",
+            "table": 0
+          },
+          "column2": {
+            "name": "sku_num",
+            "table": 2
+          },
+          "type": "EQ"
+        }
+      ]
+    },
+    {
+      "table1": 0,
+      "table2": 3,
+      "type": "LEFT",
+      "maxMatches": 1,
+      "on": [
+        {
+          "column1": {
+            "name": "sku_num",
+            "table": 0
+          },
+          "column2": {
+            "name": "sku_num",
+            "table": 3
+          },
+          "type": "EQ"
+        },
+        {
+          "column1": {
+            "name": "day",
+            "table": 0
+          },
+          "column2": {
+            "name": "promo_start",
+            "table": 3
+          },
+          "type": "GTE"
+        },
+        {
+          "column1": {
+            "name": "day",
+            "table": 0
+          },
+          "column2": {
+            "name": "promo_end",
+            "table": 3
+          },
+          "type": "LTE"
+        }
+      ]
+    }
+  ],
+  "selectedColumns": [
+    {
+      "name": "order_id",
+      "table": 0
+    },
+    {
+      "name": "line_no",
+      "table": 0
+    },
+    {
+      "name": "store_code",
+      "table": 0
+    },
+    {
+      "name": "region_code",
+      "table": 0
+    },
+    {
+      "name": "store_num",
+      "table": 0
+    },
+    {
+      "name": "sku_num",
+      "table": 0
+    },
+    {
+      "name": "channel",
+      "table": 0
+    },
+    {
+      "name": "sale_ts",
+      "table": 0
+    },
+    {
+      "name": "receipt_ts",
+      "table": 0
+    },
+    {
+      "name": "days_to_receipt",
+      "table": 0
+    },
+    {
+      "name": "day",
+      "table": 0
+    },
+    {
+      "name": "qty",
+      "table": 0
+    },
+    {
+      "name": "unit_price",
+      "table": 0
+    },
+    {
+      "name": "discount_amt",
+      "table": 0
+    },
+    {
+      "name": "has_disc",
+      "table": 0
+    },
+    {
+      "name": "net_amount",
+      "table": 0
+    },
+    {
+      "name": "promo_code",
+      "table": 0
+    },
+    {
+      "name": "dow_iso",
+      "table": 0
+    },
+    {
+      "name": "week_start",
+      "table": 0
+    },
+    {
+      "name": "is_weekend",
+      "table": 0
+    },
+    {
+      "name": "sku_prefix",
+      "table": 0
+    },
+    {
+      "name": "tender_cash",
+      "table": 0
+    },
+    {
+      "name": "tender_card",
+      "table": 0
+    },
+    {
+      "name": "ch_WEB",
+      "table": 0
+    },
+    {
+      "name": "ch_STORE",
+      "table": 0
+    },
+    {
+      "name": "ch_DRIVE",
+      "table": 0
+    },
+    {
+      "name": "ch_DELIVERY",
+      "table": 0
+    },
+    {
+      "name": "ch_B2B",
+      "table": 0
+    },
+    {
+      "name": "ch_CALL",
+      "table": 0
+    },
+    {
+      "name": "ch_pickup",
+      "table": 0
+    },
+    {
+      "name": "ch_UNKNOWN",
+      "table": 0
+    },
+    {
+      "name": "store_name",
+      "table": 1
+    },
+    {
+      "name": "format",
+      "table": 1
+    },
+    {
+      "name": "product_name",
+      "table": 2
+    },
+    {
+      "name": "category",
+      "table": 2
+    },
+    {
+      "name": "list_price",
+      "table": 2
+    },
+    {
+      "name": "brand",
+      "table": 2
+    },
+    {
+      "name": "promo_id",
+      "table": 3
+    },
+    {
+      "name": "promo_type",
+      "table": 3
+    },
+    {
+      "name": "promo_pct",
+      "table": 3
+    }
+  ],
+  "computedColumns": [
+    {
+      "name": "price_gap",
+      "expression": "unit_price - list_price",
+      "type": "double"
+    },
+    {
+      "name": "promo_flag",
+      "expression": "if(isNull(promo_id), 0, 1)",
+      "type": "int"
+    }
+  ],
+  "postFilter": {
+    "enabled": false
+  }
+}

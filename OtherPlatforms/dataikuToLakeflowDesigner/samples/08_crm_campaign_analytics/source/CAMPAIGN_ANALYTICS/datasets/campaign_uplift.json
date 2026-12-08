@@ -1,0 +1,60 @@
+{
+  "type": "Redshift",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "redshift_campaign",
+    "mode": "table",
+    "schema": "campaign_mart",
+    "table": "campaign_uplift"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "campaign_id",
+        "type": "string"
+      },
+      {
+        "name": "segment",
+        "type": "int"
+      },
+      {
+        "name": "treated_n",
+        "type": "bigint"
+      },
+      {
+        "name": "treated_conv",
+        "type": "bigint"
+      },
+      {
+        "name": "treated_rate_pct",
+        "type": "double"
+      },
+      {
+        "name": "control_n",
+        "type": "bigint"
+      },
+      {
+        "name": "control_conv",
+        "type": "bigint"
+      },
+      {
+        "name": "control_rate_pct",
+        "type": "double"
+      },
+      {
+        "name": "uplift_pp",
+        "type": "double"
+      },
+      {
+        "name": "treated_rev_per_cust",
+        "type": "double"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed",
+    "exposed"
+  ]
+}

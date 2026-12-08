@@ -1,0 +1,165 @@
+{
+ "name": "r2_attr",
+ "readme": "# r2_attr (fixed)",
+ "nodes": [
+  {
+   "id": "src_conv",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.conversions_clean"
+    }
+   }
+  },
+  {
+   "id": "src_rfm",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.crm_rfm"
+    }
+   }
+  },
+  {
+   "id": "src_touch",
+   "template": "source",
+   "config": {
+    "table_source": {
+     "tableName": "daphnedemos_catalog.mig_cx_dku_03.contacts_treated"
+    }
+   }
+  },
+  {
+   "id": "env_cfg",
+   "template": "python",
+   "config": {
+    "code": "standard = {'attribution_window_days': 10, 'as_of_date': '2026-11-30'}\nlocal = {'attribution_window_days': 14}          # LOCAL override wins over standard\ncfg = dict(standard, **local)\ncountry = dbutils.widgets.get('country')           # job base_parameter: one file, many instances\nresult = spark.createDataFrame([(int(cfg['attribution_window_days']), cfg['as_of_date'], country)],\n                               'window_days int, as_of string, country string')\n"
+   },
+   "inputs": []
+  },
+  {
+   "id": "rfm_cc",
+   "template": "sql",
+   "config": {
+    "query": "SELECT r.* FROM src_rfm r CROSS JOIN env_cfg e WHERE r.country_iso = e.country"
+   },
+   "inputs": [
+    "src_rfm",
+    "env_cfg"
+   ]
+  },
+  {
+   "id": "touch_cc",
+   "template": "sql",
+   "config": {
+    "query": "SELECT t.*, e.window_days FROM src_touch t JOIN rfm_cc r ON t.customer_id = r.customer_id CROSS JOIN env_cfg e"
+   },
+   "inputs": [
+    "src_touch",
+    "rfm_cc",
+    "env_cfg"
+   ]
+  },
+  {
+   "id": "j_conv",
+   "template": "join",
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": ""
+     }
+    ],
+    "columns": [
+     {
+      "edits": []
+     },
+     {
+      "edits": [
+       {
+        "column": "customer_id",
+        "checked": false
+       }
+      ]
+     }
+    ]
+   },
+   "inputs": [
+    "src_conv",
+    "rfm_cc"
+   ]
+  },
+  {
+   "id": "j_window",
+   "template": "join",
+   "config": {
+    "join_type": "inner",
+    "match_case": true,
+    "conditions": [
+     {
+      "left_input": 0,
+      "right_input": 1,
+      "join_keys": [
+       {
+        "left": "customer_id",
+        "right": "customer_id"
+       }
+      ],
+      "join_conditions": "t1.contact_ts <= t0.order_ts AND t0.order_ts <= t1.contact_ts + make_interval(0, 0, 0, t1.window_days)"
+     }
+    ]
+   },
+   "inputs": [
+    "j_conv",
+    "touch_cc"
+   ]
+  },
+  {
+   "id": "touch_lag",
+   "template": "prepare",
+   "config": {
+    "actions": [
+     {
+      "type": "formula",
+      "id": "a12",
+      "enabled": true,
+      "target": "touch_lag_seconds",
+      "expression": "CAST(unix_timestamp(order_ts) - unix_timestamp(contact_ts) AS BIGINT)"
+     }
+    ]
+   },
+   "inputs": [
+    "j_window"
+   ]
+  },
+  {
+   "id": "w_last",
+   "template": "sql",
+   "config": {
+    "query": "SELECT order_id, contact_id, campaign_id, customer_id, country_iso, touch_lag_seconds, COUNT(*) OVER (PARTITION BY order_id) AS n_touches, CASE WHEN ROW_NUMBER() OVER (PARTITION BY order_id ORDER BY contact_ts DESC, contact_id DESC) = 1 THEN 1 ELSE 0 END AS last_touch_flag, FLOOR(order_amount / COUNT(*) OVER (PARTITION BY order_id) * 100 + 0.5) / 100 AS linear_credit_eur FROM touch_lag"
+   },
+   "inputs": [
+    "touch_lag"
+   ]
+  },
+  {
+   "id": "write_out",
+   "template": "python",
+   "config": {
+    "code": "country = dbutils.widgets.get('country').lower()\ndata[0].write.mode('overwrite').saveAsTable(f'daphnedemos_catalog.mig_cx_dku_03.r2_attribution_touch_{country}')\nresult = data[0]\n"
+   },
+   "inputs": [
+    "w_last"
+   ]
+  }
+ ]
+}

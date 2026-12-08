@@ -1,0 +1,34 @@
+{
+  "type": "UploadedFiles",
+  "managed": false,
+  "formatType": "csv",
+  "params": {
+    "connection": "upload",
+    "filesSelection": "store_regions.csv"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "store_id",
+        "type": "string"
+      },
+      {
+        "name": "region",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source"
+  ],
+  "formatParams": {
+    "separator": ",",
+    "quoteChar": "\"",
+    "escapeChar": "\\",
+    "style": "excel",
+    "charset": "utf8",
+    "skipRowsBeforeHeader": 0,
+    "parseHeaderRow": true
+  }
+}

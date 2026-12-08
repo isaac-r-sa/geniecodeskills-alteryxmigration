@@ -1,0 +1,33 @@
+{
+  "type": "Filesystem",
+  "managed": true,
+  "formatType": null,
+  "params": {
+    "connection": "managed_hdfs",
+    "path": "conversions_clean"
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "order_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "order_ts",
+        "type": "timestamp"
+      },
+      {
+        "name": "order_amount",
+        "type": "double"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "managed"
+  ]
+}

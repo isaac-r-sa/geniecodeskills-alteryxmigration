@@ -1,0 +1,46 @@
+{
+  "type": "UploadedFiles",
+  "managed": false,
+  "formatType": null,
+  "params": {
+    "path": "crm/transactions.csv",
+    "format": "csv",
+    "parseOptions": {
+      "separator": ",",
+      "headerRow": true
+    }
+  },
+  "schema": {
+    "columns": [
+      {
+        "name": "txn_id",
+        "type": "string"
+      },
+      {
+        "name": "customer_id",
+        "type": "string"
+      },
+      {
+        "name": "txn_date",
+        "type": "string"
+      },
+      {
+        "name": "store_id",
+        "type": "string"
+      },
+      {
+        "name": "amount_eur",
+        "type": "string"
+      },
+      {
+        "name": "channel",
+        "type": "string"
+      }
+    ],
+    "userModified": false
+  },
+  "tags": [
+    "source",
+    "pos"
+  ]
+}

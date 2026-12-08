@@ -1,0 +1,118 @@
+{
+  "run_name": "dku_03_marketing baseline",
+  "tasks": [
+    {
+      "task_key": "crm_core_customers",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/crm_core_customers.designer.ipynb"
+      }
+    },
+    {
+      "task_key": "crm_core_rfm",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/crm_core_rfm.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "crm_core_customers"
+        }
+      ]
+    },
+    {
+      "task_key": "campaign_prep",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/campaign_prep.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "crm_core_rfm"
+        }
+      ]
+    },
+    {
+      "task_key": "set_vars",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/set_variables.py"
+      },
+      "depends_on": [
+        {
+          "task_key": "crm_core_rfm"
+        }
+      ]
+    },
+    {
+      "task_key": "cond_build_attribution",
+      "condition_task": {
+        "op": "EQUAL_TO",
+        "left": "{{tasks.set_vars.values.build_attribution}}",
+        "right": "true"
+      },
+      "depends_on": [
+        {
+          "task_key": "set_vars"
+        }
+      ]
+    },
+    {
+      "task_key": "gate_checks",
+      "sql_task": {
+        "warehouse_id": "2070ab597ea5159d",
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/sql/crm_gate.sql"
+        }
+      },
+      "depends_on": [
+        {
+          "task_key": "campaign_prep"
+        }
+      ]
+    },
+    {
+      "task_key": "attribution_de",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/attribution_de.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "cond_build_attribution",
+          "outcome": "true"
+        },
+        {
+          "task_key": "gate_checks"
+        }
+      ]
+    },
+    {
+      "task_key": "attribution_at",
+      "notebook_task": {
+        "notebook_path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/attribution_at.designer.ipynb"
+      },
+      "depends_on": [
+        {
+          "task_key": "cond_build_attribution",
+          "outcome": "true"
+        },
+        {
+          "task_key": "gate_checks"
+        }
+      ]
+    },
+    {
+      "task_key": "campaign_uplift",
+      "sql_task": {
+        "warehouse_id": "2070ab597ea5159d",
+        "file": {
+          "path": "/Users/daphne.koch@databricks.com/migration_skill_tests/complex_2026_12/dku_03_marketing/baseline/sql/campaign_uplift.sql"
+        }
+      },
+      "depends_on": [
+        {
+          "task_key": "attribution_de"
+        },
+        {
+          "task_key": "attribution_at"
+        }
+      ]
+    }
+  ]
+}
